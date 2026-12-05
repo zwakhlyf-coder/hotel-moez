@@ -562,6 +562,12 @@
             });
         } catch (err) {
             console.error('Firestore write error:', err);
+            if (err && err.code === 'permission-denied') {
+                showMessage('تعذر إتمام الحجز: ربما تغيّرت الأسعار أو بيانات الحجز غير صحيحة. حدّث الصفحة وحاول مرة ثانية.');
+                submitButton.disabled = false;
+                submitButton.textContent = 'تأكيد الحجز';
+                return;
+            }
             showMessage('تعذر حفظ الحجز في قاعدة بيانات Firestore. تحقق من الصلاحيات والاتصال بالإنترنت. [' + writeStep + ': ' + (err && (err.code || err.message) || 'unknown') + ']');
             submitButton.disabled = false;
             submitButton.textContent = 'تأكيد الحجز';
