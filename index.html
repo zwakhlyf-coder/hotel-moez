@@ -6,13 +6,14 @@
     <title>Hotel Moez - موقع حجز فندقي</title>
 
     <style>
+        :root { --c1:#1a2a6c; --c2:#b21f1f; --c3:#fdbb2d; --cp:#e74c3c; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         html.welcome-lock, html.welcome-lock body { overflow: hidden; height: 100%; }
         body { background: linear-gradient(135deg, #e7edf8 0%, #edf0f8 48%, #f3e8eb 100%); background-attachment: fixed; color: #333; line-height: 1.6; }
         body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(circle at 12% 18%, rgba(82, 101, 143, 0.16), transparent 34%), radial-gradient(circle at 88% 42%, rgba(143, 52, 57, 0.10), transparent 38%), radial-gradient(circle at 50% 92%, rgba(244, 213, 138, 0.16), transparent 40%); }
 
         /* شاشة الترحيب الأولى ومنع حركة الصفحة تحتها */
-        #welcomeScreen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: white; background: linear-gradient(135deg, #1a2a6c 0%, #354b78 48%, #8f3439 78%, #b21f1f 100%); opacity: 1; visibility: visible; transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease; overflow: hidden; touch-action: none; }
+        #welcomeScreen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: white; background: linear-gradient(135deg, var(--c1) 0%, #354b78 48%, #8f3439 78%, var(--c2) 100%); opacity: 1; visibility: visible; transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease; overflow: hidden; touch-action: none; }
         #welcomeScreen::before, #welcomeScreen::after { content: ""; position: absolute; width: 280px; height: 280px; border-radius: 50%; background: rgba(255,255,255,0.09); animation: welcomeFloat 6s ease-in-out infinite; will-change: transform; }
         #welcomeScreen::before { top: -80px; right: -80px; }
         #welcomeScreen::after { bottom: -100px; left: -70px; animation-delay: 1.5s; }
@@ -21,7 +22,7 @@
         .welcome-message h1 { margin-bottom: 14px; font-size: clamp(2.1rem, 6vw, 3.6rem); }
         .welcome-message p { font-size: 1.15rem; margin-bottom: 0; }
         .welcome-actions { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top:18px; }
-        #enterSiteBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 190px; padding: 14px 32px; font-weight: 700; letter-spacing: .2px; background: linear-gradient(135deg, #f4d58a, #e7b96c); color: #1a2a6c; border: 1px solid rgba(255,255,255,.7); box-shadow: 0 8px 22px rgba(12,25,68,.20); border-radius: 50px; font-size: 1.05rem; cursor: pointer; text-decoration:none; transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1), background .3s ease, box-shadow .3s ease; }
+        #enterSiteBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 190px; padding: 14px 32px; font-weight: 700; letter-spacing: .2px; background: linear-gradient(135deg, #f4d58a, #e7b96c); color: var(--c1); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 8px 22px rgba(12,25,68,.20); border-radius: 50px; font-size: 1.05rem; cursor: pointer; text-decoration:none; transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1), background .3s ease, box-shadow .3s ease; }
         #enterSiteBtn:hover { transform: translateY(-3px); background: linear-gradient(135deg, #ffe5a7, #f0c47c); box-shadow: 0 12px 26px rgba(12,25,68,.25); }
         #enterSiteBtn:active { transform: translateY(-1px) scale(.98); }
         #welcomeScreen.hide { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -30,7 +31,7 @@
         @media (prefers-reduced-motion: reduce) { #welcomeScreen, .welcome-content, #welcomeScreen::before, #welcomeScreen::after, #enterSiteBtn { animation: none; transition: none; } }
 
         /* الهيدر + زر ستارة الأيقونات بجانب العنوان */
-        header { background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d); color: white; padding: 28px 0; text-align: center; border-radius: 0 0 20px 20px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+        header { background: linear-gradient(135deg, var(--c1), var(--c2), var(--c3)); color: white; padding: 28px 0; text-align: center; border-radius: 0 0 20px 20px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
         .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; text-align: right; }
         .header-brand h1 { font-size: 2.3rem; margin-bottom: 6px; }
         .subtitle { font-size: 1.1rem; opacity: 0.92; }
@@ -45,18 +46,18 @@
         .info-curtain-panel { margin-top: 16px; background: rgba(255,255,255,0.94); border: 1px solid rgba(82,101,143,0.18); border-radius: 18px; padding: 20px; box-shadow: 0 12px 28px rgba(26,42,108,0.12); color: #26324d; }
         .curtain-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
         .curtain-top-bar p { color: #4b5563; font-size: 0.98rem; margin: 0; }
-        .curtain-mail-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 50px; background: #1a2a6c; color: #fff; text-decoration: none; font-size: 0.92rem; font-weight: 600; transition: background 0.25s ease; }
+        .curtain-mail-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 50px; background: var(--c1); color: #fff; text-decoration: none; font-size: 0.92rem; font-weight: 600; transition: background 0.25s ease; }
         .curtain-mail-link:hover { background: #8f3439; }
         .icon-tiles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
         .icon-tile { background: #f8faff; border: 1px solid rgba(82,101,143,0.14); border-radius: 16px; padding: 18px; text-align: center; transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease; }
         .icon-tile:hover { transform: translateY(-4px); box-shadow: 0 10px 22px rgba(26,42,108,0.10); border-color: #5265a0; }
         .tile-icon-badge { width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 14px; display: grid; place-items: center; font-size: 1.55rem; background: linear-gradient(135deg, rgba(26,42,108,0.10), rgba(143,52,57,0.12)); }
-        .icon-tile h3 { color: #1a2a6c; margin-bottom: 6px; font-size: 1.08rem; }
+        .icon-tile h3 { color: var(--c1); margin-bottom: 6px; font-size: 1.08rem; }
         .icon-tile p { color: #4b5563; font-size: 0.92rem; margin: 0; }
 
         .container { position: relative; max-width: 1200px; margin: 0 auto; padding: 20px; }
         .rooms-section { margin: 30px 0 40px; }
-        .section-title { text-align: center; margin-bottom: 30px; color: #1a2a6c; font-size: 2rem; }
+        .section-title { text-align: center; margin-bottom: 30px; color: var(--c1); font-size: 2rem; }
         .rooms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 25px; }
         .room-card { background: rgba(255,255,255,.96); border: 1px solid rgba(82,101,143,.12); border-radius: 18px; overflow: hidden; box-shadow: 0 8px 22px rgba(26, 42, 108, 0.09); transition: transform 0.45s cubic-bezier(.2,.8,.2,1), box-shadow 0.45s ease, outline 0.3s ease; cursor: pointer; will-change: transform; }
         .room-card:hover { transform: translateY(-8px) scale(1.015); box-shadow: 0 18px 35px rgba(26, 42, 108, 0.16); }
@@ -65,21 +66,21 @@
         .room-image { height: 200px; background-size: cover; background-position: center; position: relative; }
         .room-image::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, transparent 55%, rgba(26,42,108,.12)); }
         .room-details { padding: 22px; background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%); }
-        .room-title { font-size: 1.5rem; margin-bottom: 10px; color: #1a2a6c; }
+        .room-title { font-size: 1.5rem; margin-bottom: 10px; color: var(--c1); }
         .room-features { list-style-type: none; margin: 15px 0; }
         .room-features li { padding: 5px 0; border-bottom: 1px dashed #eee; }
         .room-features li:before { content: "✓ "; color: #4CAF50; font-weight: bold; }
-        .room-price { font-size: 1.8rem; color: #e74c3c; font-weight: bold; margin: 15px 0; text-align: center; }
-        .book-btn { display: block; width: 100%; padding: 12px; background: linear-gradient(to right, #1a2a6c, #b21f1f); color: white; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; transition: background 0.3s ease; }
+        .room-price { font-size: 1.8rem; color: var(--cp); font-weight: bold; margin: 15px 0; text-align: center; }
+        .book-btn { display: block; width: 100%; padding: 12px; background: linear-gradient(to right, var(--c1), var(--c2)); color: white; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; transition: background 0.3s ease; }
         .book-btn:hover { background: linear-gradient(to right, #0d1b4e, #8a1818); }
         .hotel-services { margin: 35px 0; }
         .services-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:18px; }
         .service-item { background:rgba(255,255,255,.96); border:1px solid rgba(82,101,143,.12); border-radius:16px; padding:20px; box-shadow:0 8px 22px rgba(26,42,108,.08); transition:transform .3s ease, box-shadow .3s ease; }
         .service-item:hover { transform:translateY(-5px); box-shadow:0 12px 25px rgba(26,42,108,.12); }
-        .service-item h3 { color:#1a2a6c; margin-bottom:8px; }
+        .service-item h3 { color:var(--c1); margin-bottom:8px; }
         .service-item p { color:#555; }
         .booking-form { background: rgba(255,255,255,.96); border: 1px solid rgba(82,101,143,.14); padding: 30px; border-radius: 18px; box-shadow: 0 8px 22px rgba(26,42,108,.09); margin-top: 40px; }
-        .form-title { text-align: center; margin-bottom: 25px; color: #1a2a6c; }
+        .form-title { text-align: center; margin-bottom: 25px; color: var(--c1); }
         .form-group { margin-bottom: 20px; }
         label { display: block; margin-bottom: 8px; font-weight: bold; }
         input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; transition: border-color .3s ease, box-shadow .3s ease, background-color .3s ease, transform .3s ease; }
@@ -88,24 +89,24 @@
         @keyframes fieldSoftGlow { 0%, 100% { box-shadow: 0 0 0 2px rgba(82, 101, 160, .10); border-color: #687bb4; } 50% { box-shadow: 0 0 0 4px rgba(82, 101, 160, .17), 0 0 10px rgba(82, 101, 160, .13); border-color: #8798cb; } }
         @keyframes fieldFocusGlow { 0%, 100% { box-shadow: 0 0 0 3px rgba(82, 101, 160, .18), 0 0 8px rgba(82, 101, 160, .16); } 50% { box-shadow: 0 0 0 5px rgba(82, 101, 160, .23), 0 0 15px rgba(82, 101, 160, .22); } }
         @media (prefers-reduced-motion: reduce) { input:focus, select:focus, input.field-filled, select.field-filled { animation: none; } }
-        .submit-btn { display: block; width: 100%; padding: 15px; background: linear-gradient(to right, #1a2a6c, #b21f1f); color: white; border: none; border-radius: 8px; font-size: 1.2rem; cursor: pointer; transition: background 0.3s ease; margin-top: 20px; }
+        .submit-btn { display: block; width: 100%; padding: 15px; background: linear-gradient(to right, var(--c1), var(--c2)); color: white; border: none; border-radius: 8px; font-size: 1.2rem; cursor: pointer; transition: background 0.3s ease; margin-top: 20px; }
         .submit-btn:hover { background: linear-gradient(to right, #0d1b4e, #8a1818); }
-        footer { text-align: center; margin-top: 50px; padding: 20px; background: linear-gradient(135deg, #1a2a6c 0%, #354b78 48%, #8f3439 78%, #b21f1f 100%); color: white; border-radius: 20px 20px 0 0; }
+        footer { text-align: center; margin-top: 50px; padding: 20px; background: linear-gradient(135deg, var(--c1) 0%, #354b78 48%, #8f3439 78%, var(--c2) 100%); color: white; border-radius: 20px 20px 0 0; }
         #totalPriceBox { background: #f8f3e9; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
-        #totalPrice { font-size: 1.8rem; font-weight: bold; color: #e74c3c; }
+        #totalPrice { font-size: 1.8rem; font-weight: bold; color: var(--cp); }
         #nightCount { margin-top: 8px; }
         #confirmationMessage { display: none; background: #e8f5e9; color: #256029; padding: 20px; border-radius: 10px; margin-top: 20px; line-height: 2; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
         .admin-tools { text-align:center; margin: 28px 0; }
         .admin-btn, .admin-action { border:0; border-radius:8px; padding:11px 18px; cursor:pointer; color:#fff; background:#354b78; font-size:1rem; }
         .admin-logout-btn { background:#6c757d; }
         #adminLoginBox { display:none; max-width:440px; margin:18px auto 0; background:#fff; border:1px solid #d9deeb; border-radius:14px; padding:20px; box-shadow:0 8px 22px rgba(26,42,108,.08); text-align:right; }
-        #adminLoginBox h3 { color:#1a2a6c; margin-bottom:12px; text-align:center; }
+        #adminLoginBox h3 { color:var(--c1); margin-bottom:12px; text-align:center; }
         #adminPanel { display:none; background:#fff; border:1px solid #d9deeb; border-radius:14px; padding:20px; margin:20px 0; box-shadow:0 8px 22px rgba(26,42,108,.08); text-align:right; }
-        #adminPanel h2 { color:#1a2a6c; margin-bottom:12px; }
+        #adminPanel h2 { color:var(--c1); margin-bottom:12px; }
         .admin-table-wrap { overflow-x:auto; }
         #adminBookings { width:100%; border-collapse:collapse; min-width:650px; }
         #adminBookings th, #adminBookings td { padding:10px; border-bottom:1px solid #e7eaf1; text-align:right; }
-        #adminBookings th { background:#f3f5fa; color:#1a2a6c; }
+        #adminBookings th { background:#f3f5fa; color:var(--c1); }
         .delete-booking { background:#a83232; border:0; border-radius:6px; color:#fff; padding:7px 10px; cursor:pointer; }
         .update-booking-btn { background:#2e6f40; border:0; border-radius:6px; color:#fff; padding:7px 10px; cursor:pointer; }
         .status-badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:.82rem; font-weight:bold; }
@@ -113,7 +114,7 @@
         .status-confirmed { background:#d4edda; color:#1e562a; }
         .admin-note { color:#4b5563; font-size:.92rem; margin:8px 0 14px; }
         .admin-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
-        .print-receipt-btn, .print-row-btn { border:0; border-radius:8px; padding:10px 16px; cursor:pointer; color:#fff; background:linear-gradient(135deg,#1a2a6c,#8f3439); font-size:.95rem; margin:8px 4px 0; }
+        .print-receipt-btn, .print-row-btn { border:0; border-radius:8px; padding:10px 16px; cursor:pointer; color:#fff; background:linear-gradient(135deg,var(--c1),#8f3439); font-size:.95rem; margin:8px 4px 0; }
         .print-row-btn { padding:7px 10px; margin:2px 4px; }
         .admin-row-actions { display:flex; gap:5px; flex-wrap:wrap; }
         @media (max-width: 768px) { .rooms-grid { grid-template-columns: 1fr; } .header-inner { flex-direction: column; align-items: flex-start; } h1 { font-size: 2rem; } .info-curtain-wrap.open { max-height: 900px; } }
@@ -151,7 +152,7 @@
     <div class="welcome-content">
         <div class="welcome-message">
             <h1 id="welcomeTitle">مرحباً بكم في Hotel Moez</h1>
-            <p>أهلاً وسهلاً بكم — يسعدنا استقبالكم، ونتمنى لكم إقامة مريحة ومميزة.</p>
+            <p id="welcomeText">أهلاً وسهلاً بكم — يسعدنا استقبالكم، ونتمنى لكم إقامة مريحة ومميزة.</p>
         </div>
         <div class="welcome-actions">
             <button id="enterSiteBtn" type="button">استكشف الفندق واحجز</button>
@@ -162,8 +163,8 @@
 <header>
     <div class="container header-inner">
         <div class="header-brand">
-            <h1>Hotel Moez</h1>
-            <p class="subtitle">استمتع بإقامة فاخرة في قلب المدينة</p>
+            <h1 id="hotelName">Hotel Moez</h1>
+            <p class="subtitle" id="siteSubtitle">استمتع بإقامة فاخرة في قلب المدينة</p>
         </div>
         <button id="toggleCurtainBtn" class="curtain-toggle-btn" type="button" aria-expanded="false" aria-controls="infoCurtain">
             <span>✨ عروض وخدمات الفندق</span>
@@ -177,13 +178,13 @@
         <div class="info-curtain-panel">
             <div class="curtain-top-bar">
                 <p>اكتشفوا عروضنا وخدماتنا، واختروا ما يجعل إقامتكم أكثر راحة.</p>
-                <a class="curtain-mail-link" href="mailto:zwakhlyf@gmail.com">✉️ تواصل معنا</a>
+                <a class="curtain-mail-link" id="mailLink" href="mailto:zwakhlyf@gmail.com">✉️ تواصل معنا</a>
             </div>
             <div class="icon-tiles-grid">
                 <div class="icon-tile">
                     <div class="tile-icon-badge" aria-hidden="true">🛏️</div>
                     <h3>عروض الإقامة</h3>
-                    <p>غرف فردية ومزدوجة، ديلوكس وأجنحة فاخرة بأسعار تبدأ من 250 د.ل لليلة.</p>
+                    <p id="tileOffers">غرف فردية ومزدوجة، ديلوكس وأجنحة فاخرة بأسعار تبدأ من 250 د.ل لليلة.</p>
                 </div>
                 <div class="icon-tile">
                     <div class="tile-icon-badge" aria-hidden="true">🛎️</div>
@@ -193,7 +194,7 @@
                 <div class="icon-tile">
                     <div class="tile-icon-badge" aria-hidden="true">☎️</div>
                     <h3>خدمة العملاء</h3>
-                    <p>للاستفسارات والمساعدة: 0923884325<br>البريد: zwakhlyf@gmail.com</p>
+                    <p id="tileContact">للاستفسارات والمساعدة: 0923884325<br>البريد: zwakhlyf@gmail.com</p>
                 </div>
             </div>
         </div>
@@ -208,7 +209,7 @@
     </div>
 
     <section class="rooms-section">
-        <h2 class="section-title">الغرف المتاحة</h2>
+        <h2 class="section-title" id="roomsTitle">الغرف المتاحة</h2>
         <div class="rooms-grid">
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1631049307264-da0ec9d70304?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة فردية</h3><ul class="room-features"><li>سرير مفرد واحد</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li></ul><div class="room-price">250 د.ل / ليلة</div><button class="book-btn" data-room="غرفة فردية" data-price="25">احجز الآن</button></div></div>
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة مزدوجة</h3><ul class="room-features"><li>سريرين مفردين</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li><li>ميني بار</li></ul><div class="room-price">350 د.ل / ليلة</div><button class="book-btn" data-room="غرفة مزدوجة" data-price="50">احجز الآن</button></div></div>
@@ -218,8 +219,8 @@
     </section>
 
     <section class="hotel-services">
-        <h2 class="section-title">خدمات ومرافق الفندق</h2>
-        <div class="services-grid">
+        <h2 class="section-title" id="servicesTitle">خدمات ومرافق الفندق</h2>
+        <div class="services-grid" id="servicesGrid">
             <div class="service-item"><h3>🛎️ استقبال وخدمة العملاء</h3><p>مساعدة الضيوف والإجابة عن الاستفسارات وتسهيل إجراءات الوصول والمغادرة.</p></div>
             <div class="service-item"><h3>🧹 تنظيف يومي</h3><p>تنظيف وترتيب الغرف والمحافظة على الراحة والنظافة طوال الإقامة.</p></div>
             <div class="service-item"><h3>🍽️ إفطار وخيارات الطعام</h3><p>خدمة إفطار وخيارات طعام وفق المتاح في الفندق.</p></div>
@@ -248,42 +249,13 @@
     </section>
 </div>
 
-<div class="container admin-tools">
-    <button type="button" class="admin-btn" id="toggleAdminBtn">إدارة الحجوزات</button>
-
-    <form id="adminLoginBox">
-        <h3>تسجيل دخول إدارة الفندق</h3>
-        <div class="form-group">
-            <label for="adminEmail">البريد الإلكتروني للإدارة</label>
-            <input type="email" id="adminEmail" autocomplete="username" required>
-        </div>
-        <div class="form-group">
-            <label for="adminPassword">كلمة المرور</label>
-            <input type="password" id="adminPassword" autocomplete="current-password" required>
-        </div>
-        <button type="submit" class="admin-btn" id="adminLoginSubmit">دخول</button>
-    </form>
-
-    <section id="adminPanel" aria-live="polite">
-        <h2>لوحة إدارة الحجوزات</h2>
-        <p class="admin-note">متصل بقاعدة بيانات Firestore السحابية وحساب الإدارة المعتمد.</p>
-        <p id="adminCount">عدد الحجوزات: 0</p>
-        <div class="admin-table-wrap"><table id="adminBookings"><thead><tr><th>الاسم</th><th>الغرفة</th><th>الوصول</th><th>المغادرة</th><th>الضيوف</th><th>الإجمالي</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="adminBookingsBody"><tr><td colspan="8">جاري تحميل الحجوزات...</td></tr></tbody></table></div>
-        <div class="admin-actions">
-            <button type="button" class="admin-action" id="refreshAdminBtn">تحديث القائمة</button>
-            <button type="button" class="admin-action admin-logout-btn" id="adminLogoutBtn">تسجيل الخروج</button>
-        </div>
-    </section>
-</div>
-
-<footer><div class="container"><p>© 2026 Hotel Moez اخليف جميع الحقوق محفوظة.</p><p>هاتف: 0923884325 | البريد الإلكتروني: zwakhlyf@gmail.com</p></div></footer>
+<footer><div class="container"><p>© 2026 Hotel Moez اخليف جميع الحقوق محفوظة.</p><p id="footerContact">هاتف: 0923884325 | البريد الإلكتروني: zwakhlyf@gmail.com</p></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import { initializeFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, collection, addDoc, getDocs, getDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyDnsdGKYU5YSNKQ6D4xwINmwjdI0TQNdXY",
@@ -298,7 +270,6 @@
     const app = initializeApp(firebaseConfig);
     try { getAnalytics(app); } catch (_) {}
     const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
-    const auth = getAuth(app);
     const bookingsCol = collection(db, "bookings");
     const availabilityCol = collection(db, "availability");
 
@@ -320,15 +291,11 @@
     }
     const toggleCurtainBtn = $('toggleCurtainBtn');
     const infoCurtain = $('infoCurtain');
-    const adminLoginBox = $('adminLoginBox');
-    const adminPanel = $('adminPanel');
     const roomPrices = { 'غرفة فردية': 250, 'غرفة مزدوجة': 350, 'غرفة ديلوكس': 500, 'جناح فاخر': 800 };
     const roomInventory = { 'غرفة فردية': 5, 'غرفة مزدوجة': 4, 'غرفة ديلوكس': 3, 'جناح فاخر': 2 };
     const maxGuestsByRoom = { 'غرفة فردية': 1, 'غرفة مزدوجة': 2, 'غرفة ديلوكس': 3, 'جناح فاخر': 4 };
     const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
 
-    let currentUser = null;
-    let bookingsCache = [];
 
     function lockPageScroll() {
         document.documentElement.classList.add('welcome-lock');
@@ -359,14 +326,6 @@
         toggleCurtainBtn.setAttribute('aria-expanded', String(isOpen));
         infoCurtain.setAttribute('aria-hidden', String(!isOpen));
     });
-
-    async function fetchBookings() {
-        const snapshot = await getDocs(bookingsCol);
-        const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-        list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        bookingsCache = list;
-        return list;
-    }
 
     function toUtcMidnightMs(dateStr) {
         const [y, m, d] = dateStr.split('-').map(Number);
@@ -650,148 +609,67 @@
 
         submitButton.disabled = false;
         submitButton.textContent = 'تأكيد الحجز';
-        if (currentUser && adminPanel.style.display === 'block') renderAdmin();
     });
 
-    async function toggleBookingStatus(id) {
-        const current = bookingsCache.find(item => item.id === id);
-        if (!current) return;
-        const nextStatus = current.status === 'confirmed' ? 'pending' : 'confirmed';
-        await updateDoc(doc(db, "bookings", id), { status: nextStatus });
-        await updateDoc(doc(db, "availability", id), { status: nextStatus });
-        await renderAdmin();
-    }
 
-    async function deleteBookingById(id) {
-        await deleteDoc(doc(db, "bookings", id));
-        await deleteDoc(doc(db, "availability", id));
-        await renderAdmin();
-    }
-
-    async function renderAdmin() {
-        if (!currentUser) return;
-        const tbody = $('adminBookingsBody');
-        tbody.replaceChildren();
-        const loadingTr = document.createElement('tr');
-        const loadingTd = document.createElement('td');
-        loadingTd.colSpan = 8;
-        loadingTd.textContent = 'جارٍ تحميل الحجوزات من قاعدة البيانات...';
-        loadingTr.appendChild(loadingTd);
-        tbody.appendChild(loadingTr);
-
-        let bookings = [];
+    const URLRE = /^https:\/\/[^\s"'()<>\\]+$/;
+    const HEXRE = /^#[0-9a-fA-F]{6}$/;
+    async function applySettings() {
         try {
-            bookings = await fetchBookings();
-        } catch (err) {
-            console.error('Firestore read error:', err);
-            tbody.replaceChildren();
-            const errTr = document.createElement('tr');
-            const errTd = document.createElement('td');
-            errTd.colSpan = 8;
-            errTd.textContent = 'تعذر تحميل الحجوزات من Firestore.';
-            errTr.appendChild(errTd);
-            tbody.appendChild(errTr);
-            return;
-        }
-
-        $('adminCount').textContent = 'عدد الحجوزات: ' + bookings.length;
-        tbody.replaceChildren();
-
-        if (!bookings.length) {
-            const tr = document.createElement('tr'), td = document.createElement('td');
-            td.colSpan = 8; td.textContent = 'لا توجد حجوزات مسجلة في قاعدة البيانات حالياً.';
-            tr.appendChild(td); tbody.appendChild(tr); return;
-        }
-
-        bookings.forEach(b => {
-            const tr = document.createElement('tr');
-            [b.name, b.roomType, b.checkin, b.checkout, b.guests, b.total + ' د.ل'].forEach(value => {
-                const td = document.createElement('td');
-                td.textContent = value;
-                tr.appendChild(td);
-            });
-            const statusTd = document.createElement('td');
-            const badge = document.createElement('span');
-            const isConfirmed = b.status === 'confirmed';
-            badge.className = 'status-badge ' + (isConfirmed ? 'status-confirmed' : 'status-pending');
-            badge.textContent = isConfirmed ? 'مؤكد' : 'بانتظار التأكيد';
-            statusTd.appendChild(badge); tr.appendChild(statusTd);
-
-            const action = document.createElement('td'), actions = document.createElement('div');
-            actions.className = 'admin-row-actions';
-
-            const upd = document.createElement('button'); upd.type = 'button'; upd.className = 'update-booking-btn';
-            upd.textContent = isConfirmed ? 'إلغاء التأكيد' : 'تأكيد الحجز';
-            upd.addEventListener('click', () => toggleBookingStatus(b.id));
-
-            const print = document.createElement('button'); print.type = 'button'; print.className = 'print-row-btn'; print.textContent = 'طباعة';
-            print.addEventListener('click', () => printReceipt(b));
-
-            const del = document.createElement('button'); del.type = 'button'; del.className = 'delete-booking'; del.textContent = 'حذف';
-            del.addEventListener('click', () => {
-                if (confirm('هل أنت متأكد من حذف هذا الحجز من قاعدة البيانات؟')) {
-                    deleteBookingById(b.id);
-                }
-            });
-
-            actions.append(upd, print, del); action.appendChild(actions); tr.appendChild(action); tbody.appendChild(tr);
-        });
-    }
-
-    onAuthStateChanged(auth, (user) => {
-        currentUser = user;
-        if (user) {
-            adminLoginBox.style.display = 'none';
-            adminPanel.style.display = 'block';
-            renderAdmin();
-        } else {
-            adminPanel.style.display = 'none';
-        }
-    });
-
-    $('toggleAdminBtn').addEventListener('click', () => {
-        if (currentUser) {
-            const isOpen = adminPanel.style.display === 'block';
-            adminPanel.style.display = isOpen ? 'none' : 'block';
-            if (!isOpen) {
-                renderAdmin();
-                adminPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const snap = await withTimeout(getDoc(doc(db, 'settings', 'site')), 8000);
+            if (!snap.exists()) return;
+            const st = snap.data() || {};
+            const t = st.texts || {};
+            const setText = (id, v) => { if (typeof v === 'string' && v.trim()) { const el = $(id); if (el) el.textContent = v.trim(); } };
+            setText('hotelName', t.hotelName); setText('siteSubtitle', t.subtitle);
+            setText('welcomeTitle', t.welcomeTitle); setText('welcomeText', t.welcomeText);
+            setText('roomsTitle', t.roomsTitle); setText('servicesTitle', t.servicesTitle);
+            if (t.hotelName) document.title = t.hotelName + ' - موقع حجز فندقي';
+            const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
+            if (phone || mail) {
+                const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
+                const tc = $('tileContact'); tc.textContent = 'للاستفسارات والمساعدة: ' + p; tc.appendChild(document.createElement('br')); tc.appendChild(document.createTextNode('البريد: ' + m));
+                $('footerContact').textContent = 'هاتف: ' + p + ' | البريد الإلكتروني: ' + m;
+                if (/^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/.test(m)) $('mailLink').href = 'mailto:' + m;
             }
-            return;
-        }
-        const loginVisible = adminLoginBox.style.display === 'block';
-        adminLoginBox.style.display = loginVisible ? 'none' : 'block';
-        if (!loginVisible) {
-            adminLoginBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    });
-
-    adminLoginBox.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = $('adminEmail').value.trim();
-        const password = $('adminPassword').value;
-        const btn = $('adminLoginSubmit');
-        btn.disabled = true;
-        btn.textContent = 'جارٍ التحقق...';
-        try {
-            await withTimeout(signInWithEmailAndPassword(auth, email, password));
-            $('adminPassword').value = '';
-        } catch (err) {
-            console.error('Auth login error:', err);
-            alert(err.message === 'timeout' ? 'انتهت مهلة الاتصال بـ Firebase. تأكد من الإنترنت، وافتح الموقع من رابط https وليس من ملف على الجوال.' : err.code === 'auth/user-not-found' ? 'هذا البريد غير مسجل في Firebase Authentication.' : err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential' ? 'بيانات الدخول غير صحيحة. تأكد من البريد وكلمة المرور في حساب Firebase.' : err.code === 'auth/invalid-email' ? 'صيغة البريد الإلكتروني غير صحيحة.' : err.code === 'auth/too-many-requests' ? 'محاولات كثيرة؛ حاول لاحقاً.' : err.code === 'auth/network-request-failed' ? 'تعذر الاتصال؛ تحقق من الإنترنت.' : 'تعذر تسجيل الدخول: ' + (err.code || 'خطأ غير معروف'));
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'دخول';
-        }
-    });
-
-    $('adminLogoutBtn').addEventListener('click', async () => {
-        await signOut(auth);
-        adminPanel.style.display = 'none';
-    });
-
-    $('refreshAdminBtn').addEventListener('click', renderAdmin);
+            const c = st.colors || {};
+            ['c1', 'c2', 'c3', 'cp'].forEach(k => { if (HEXRE.test(c[k])) document.documentElement.style.setProperty('--' + k, c[k]); });
+            if (Array.isArray(st.rooms)) {
+                let minPrice = null;
+                st.rooms.forEach(r => {
+                    if (!r || !(r.key in roomPrices)) return;
+                    const btn = document.querySelector('.book-btn[data-room="' + r.key + '"]'); if (!btn) return;
+                    const card = btn.closest('.room-card');
+                    if (Number.isInteger(r.price) && r.price > 0) {
+                        roomPrices[r.key] = r.price;
+                        card.querySelector('.room-price').textContent = r.price + ' د.ل / ليلة';
+                        const opt = [...roomTypeInput.options].find(o => o.value === r.key); if (opt) opt.textContent = r.key + ' - ' + r.price + ' د.ل';
+                    }
+                    if (Number.isInteger(r.inventory) && r.inventory > 0) roomInventory[r.key] = r.inventory;
+                    if (typeof r.image === 'string' && URLRE.test(r.image)) card.querySelector('.room-image').style.backgroundImage = 'url("' + r.image + '")';
+                    if (Array.isArray(r.features) && r.features.length) {
+                        const ul = card.querySelector('.room-features'); ul.textContent = '';
+                        r.features.slice(0, 12).forEach(f => { if (typeof f === 'string' && f.trim()) { const li = document.createElement('li'); li.textContent = f.trim(); ul.appendChild(li); } });
+                    }
+                });
+                const all = Object.values(roomPrices); minPrice = Math.min(...all);
+                $('tileOffers').textContent = 'غرف فردية ومزدوجة، ديلوكس وأجنحة فاخرة بأسعار تبدأ من ' + minPrice + ' د.ل لليلة.';
+                calculateTotal();
+            }
+            if (Array.isArray(st.services) && st.services.length) {
+                const grid = $('servicesGrid'); grid.textContent = '';
+                st.services.slice(0, 16).forEach(sv => {
+                    if (!sv || !sv.title || !sv.text) return;
+                    const d = document.createElement('div'); d.className = 'service-item';
+                    const h = document.createElement('h3'); h.textContent = String(sv.title);
+                    const p = document.createElement('p'); p.textContent = String(sv.text);
+                    d.appendChild(h); d.appendChild(p); grid.appendChild(d);
+                });
+            }
+        } catch (err) { console.warn('Settings load skipped:', err && (err.code || err.message)); }
+    }
     syncGuestsOptions(roomTypeInput.value);
+    applySettings();
 </script>
 </body>
 </html>
