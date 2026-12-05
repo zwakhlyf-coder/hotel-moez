@@ -282,7 +282,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
     const firebaseConfig = {
@@ -297,13 +297,13 @@
 
     const app = initializeApp(firebaseConfig);
     try { getAnalytics(app); } catch (_) {}
-    const db = getFirestore(app);
+    const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false });
     const auth = getAuth(app);
     const bookingsCol = collection(db, "bookings");
     const availabilityCol = collection(db, "availability");
 
     const $ = (id) => document.getElementById(id);
-    const withTimeout = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    const withTimeout = (p, ms = 25000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
     const welcomeScreen = $('welcomeScreen');
     const bookingForm = $('bookingForm');
     const roomTypeInput = $('roomType');
