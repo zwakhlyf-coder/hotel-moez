@@ -185,6 +185,9 @@ async function loadSettings() {
       rooms: DEFAULTS.rooms.map(r => ({ ...r, ...((d.rooms || []).find(x => x && x.key === r.key) || {}) })),
       services: Array.isArray(d.services) && d.services.length ? d.services : DEFAULTS.services
     };
+    if (snap.exists() && !d.prices) {
+      try { await setDoc(doc(db, 'settings', 'site'), { prices: pricesMap(settings.rooms) }, { merge: true }); } catch (_) {}
+    }
   } catch (err) { say('globalMsg', 'تعذر تحميل الإعدادات: ' + errText(err), false); }
 }
 async function saveSection(patch, msgId, btnId) {
@@ -197,6 +200,8 @@ async function saveSection(patch, msgId, btnId) {
 }
 
 /* ---------- الغرف ---------- */
+const PRICE_KEYS = { 'غرفة فردية': 'single', 'غرفة مزدوجة': 'double', 'غرفة ديلوكس': 'deluxe', 'جناح فاخر': 'suite' };
+function pricesMap(rooms) { const m = {}; rooms.forEach(r => { if (PRICE_KEYS[r.key]) m[PRICE_KEYS[r.key]] = r.price; }); return m; }
 function renderRooms() {
   const box = $('roomsForm'); box.textContent = '';
   settings.rooms.forEach((r, i) => {
@@ -238,7 +243,7 @@ $('saveRooms').addEventListener('click', () => {
     rooms.push({ key, price, inventory: inv, image, features });
   }
   settings.rooms = rooms;
-  saveSection({ rooms }, 'roomsMsg', 'saveRooms');
+  saveSection({ rooms, prices: pricesMap(rooms) }, 'roomsMsg', 'saveRooms');
 });
 
 /* ---------- النصوص والخدمات ---------- */
