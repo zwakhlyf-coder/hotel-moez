@@ -561,7 +561,7 @@
             }
         } catch (err) {
             console.error('Availability check error:', err);
-            showMessage('تعذر التحقق من توفر الغرف في قاعدة البيانات. تحقق من الاتصال أو قواعد Firestore.');
+            showMessage('تعذر التحقق من توفر الغرف في قاعدة البيانات. تحقق من الاتصال أو قواعد Firestore. [availability-check: ' + (err && (err.code || err.message) || 'unknown') + ']');
             submitButton.disabled = false;
             submitButton.textContent = 'تأكيد الحجز';
             return;
@@ -584,6 +584,7 @@
         };
 
         let bookingId = '';
+        let writeStep = 'bookings';
         try {
             if (await withTimeout(hasConflict(roomType, checkin, checkout))) {
                 showMessage('عذراً، نفدت الغرف المتاحة من هذا النوع خلال هذه الفترة.');
@@ -593,6 +594,7 @@
             }
             const docRef = await withTimeout(addDoc(bookingsCol, bookingPayload));
             bookingId = docRef.id;
+            writeStep = 'availability';
             await setDoc(doc(db, "availability", bookingId), {
                 roomType,
                 checkin,
@@ -601,7 +603,7 @@
             });
         } catch (err) {
             console.error('Firestore write error:', err);
-            showMessage('تعذر حفظ الحجز في قاعدة بيانات Firestore. تحقق من الصلاحيات والاتصال بالإنترنت.');
+            showMessage('تعذر حفظ الحجز في قاعدة بيانات Firestore. تحقق من الصلاحيات والاتصال بالإنترنت. [' + writeStep + ': ' + (err && (err.code || err.message) || 'unknown') + ']');
             submitButton.disabled = false;
             submitButton.textContent = 'تأكيد الحجز';
             return;
