@@ -85,6 +85,7 @@ button.warn{background:#b8741a}
         <div class="row2"><div><label for="avFrom">من</label><input type="date" id="avFrom"></div><div><label for="avTo">إلى (تاريخ المغادرة)</label><input type="date" id="avTo"></div></div>
         <div id="avResult"></div>
       </div>
+      <div id="bkMsg"></div>
       <div class="table-wrap"><table>
         <thead><tr><th>الاسم</th><th>الهاتف</th><th>الغرفة</th><th>الوصول</th><th>المغادرة</th><th>الضيوف</th><th>الإجمالي</th><th>الحالة</th><th>إجراء</th></tr></thead>
         <tbody id="bkBody"></tbody>
@@ -122,6 +123,7 @@ button.warn{background:#b8741a}
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { initializeFirestore, collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -139,6 +141,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
 const auth = getAuth(app);
+const EMAILJS_PUBLIC_KEY = 'ecTgFPoFOWs4aiiHJ', EMAILJS_SERVICE_ID = 'service_mjp8qkf';
 const DEFAULT_MAX = { 'غرفة فردية': 1, 'غرفة مزدوجة': 2, 'غرفة ديلوكس': 3, 'جناح فاخر': 4 };
 const DEFAULTS = {"texts": {"hotelName": "Hotel Moez", "subtitle": "استمتع بإقامة فاخرة في قلب المدينة", "welcomeTitle": "مرحباً بكم في Hotel Moez", "welcomeText": "أهلاً وسهلاً بكم — يسعدنا استقبالكم، ونتمنى لكم إقامة مريحة ومميزة.", "roomsTitle": "الغرف المتاحة", "servicesTitle": "خدمات ومرافق الفندق", "phone": "0923884325", "email": "zwakhlyf@gmail.com"}, "colors": {"c1": "#1a2a6c", "c2": "#b21f1f", "c3": "#fdbb2d", "cp": "#e74c3c"}, "rooms": [{"key": "غرفة فردية", "price": 250, "inventory": 5, "image": "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60", "features": ["سرير مفرد واحد", "حمام خاص", "تلفزيون بشاشة مسطحة", "واي فاي مجاني", "تكييف هواء"]}, {"key": "غرفة مزدوجة", "price": 350, "inventory": 4, "image": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60", "features": ["سريرين مفردين", "حمام خاص", "تلفزيون بشاشة مسطحة", "واي فاي مجاني", "تكييف هواء", "ميني بار"]}, {"key": "غرفة ديلوكس", "price": 500, "inventory": 3, "image": "https://images.unsplash.com/photo-1566665797739-1674de7a421a?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60", "features": ["سرير كينغ سايز", "حمام خاص مع جاكوزي", "تلفزيون بشاشة مسطحة 42 بوصة", "واي فاي مجاني عالي السرعة", "تكييف هواء", "ميني بار مجاني", "إفطار مجاني"]}, {"key": "جناح فاخر", "price": 800, "inventory": 2, "image": "https://images.unsplash.com/photo-1611892440504-42a792e24d32?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60", "features": ["غرفة نوم منفصلة", "سرير كينغ سايز", "صالة معيشة", "حمامان مع جاكوزي وساونا", "تلفزيونان بشاشات مسطحة", "واي فاي مجاني عالي السرعة", "تكييف هواء مركزي", "خدمة الغرف 24 ساعة"]}], "services": [{"title": "🛎️ استقبال وخدمة العملاء", "text": "مساعدة الضيوف والإجابة عن الاستفسارات وتسهيل إجراءات الوصول والمغادرة."}, {"title": "🧹 تنظيف يومي", "text": "تنظيف وترتيب الغرف والمحافظة على الراحة والنظافة طوال الإقامة."}, {"title": "🍽️ إفطار وخيارات الطعام", "text": "خدمة إفطار وخيارات طعام وفق المتاح في الفندق."}, {"title": "📶 واي فاي مجاني", "text": "اتصال بالإنترنت في أرجاء الفندق لاحتياجات العمل والترفيه."}, {"title": "🧺 غسيل الملابس", "text": "خدمة غسيل الملابس عند الطلب ووفق التوفر."}, {"title": "🚗 موقف سيارات", "text": "موقف للسيارات للضيوف عند توفر الأماكن."}, {"title": "🧳 حفظ الأمتعة", "text": "إمكانية حفظ الأمتعة لفترة قصيرة بالتنسيق مع الاستقبال."}, {"title": "❄️ تكييف ومستلزمات", "text": "تكييف هواء ومستلزمات أساسية لضمان إقامة مريحة."}]};
 
@@ -322,6 +325,10 @@ function renderTexts() {
     const inp = document.createElement('input'); inp.type = 'text'; inp.id = 't-' + k; inp.maxLength = max; inp.value = settings.texts[k] || '';
     box.appendChild(l); box.appendChild(inp);
   });
+  const l = document.createElement('label'); l.textContent = 'معرّف قالب EmailJS لبريد تأكيد الزبائن (اختياري)';
+  const inp = document.createElement('input'); inp.type = 'text'; inp.id = 't-customerTemplate'; inp.maxLength = 60; inp.placeholder = 'template_xxxxxxx'; inp.value = settings.texts.customerTemplate || '';
+  const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = 'لو تركته فاضي، ما يُرسل بريد للزبون عند التأكيد (واتساب والطباعة يشتغلون دائماً).';
+  box.appendChild(l); box.appendChild(inp); box.appendChild(hint);
   renderServices();
 }
 function renderServices() {
@@ -352,6 +359,9 @@ $('saveTexts').addEventListener('click', () => {
     texts[k] = v;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texts.email)) return say('textsMsg', 'البريد الإلكتروني غير صالح.', false);
+  const ct = $('t-customerTemplate').value.trim();
+  if (ct && !/^template_[A-Za-z0-9_]+$/.test(ct)) return say('textsMsg', 'معرّف القالب لازم يبدأ بـ template_', false);
+  texts.customerTemplate = ct;
   collectServices();
   const services = settings.services.filter(s => s.title && s.text);
   if (!services.length) return say('textsMsg', 'أضف خدمة واحدة على الأقل.', false);
@@ -386,6 +396,72 @@ $('resetDesign').addEventListener('click', () => {
   saveSection({ colors: settings.colors }, 'designMsg', 'resetDesign');
 });
 
+/* ---------- الإيصال والإشعارات ---------- */
+function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function hotelInfo() { const t = settings.texts; return { name: t.hotelName || 'Hotel Moez', phone: t.phone || '', email: t.email || '' }; }
+function waNumber(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '218' + d.slice(1);
+  return /^\d{10,14}$/.test(d) ? d : '';
+}
+function confirmText(b) {
+  const h = hotelInfo();
+  return 'السلام عليكم ' + b.name + '،\nتم تأكيد حجزك في ' + h.name + ' ✅\n\n' +
+    'رقم الحجز: ' + b.id + '\nنوع الغرفة: ' + b.roomType + '\nتاريخ الوصول: ' + b.checkin + '\nتاريخ المغادرة: ' + b.checkout +
+    '\nعدد الليالي: ' + b.nights + '\nالإجمالي: ' + b.total + ' د.ل\n\nنتشرف باستقبالكم.' + (h.phone ? '\nللاستفسار: ' + h.phone : '');
+}
+function openWhatsApp(b) {
+  const n = waNumber(b.phone);
+  if (!n) return say('bkMsg', 'رقم هاتف الزبون غير صالح لواتساب.', false);
+  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(confirmText(b)), '_blank', 'noopener');
+}
+function printReceipt(b) {
+  const h = hotelInfo();
+  const w = window.open('', '_blank', 'width=800,height=700');
+  if (!w) return say('bkMsg', 'اسمح بالنوافذ المنبثقة لطباعة الإيصال.', false);
+  const rows = [['رقم الحجز', b.id], ['اسم النزيل', b.name], ['البريد الإلكتروني', b.email], ['رقم الهاتف', b.phone], ['نوع الغرفة', b.roomType],
+    ['عدد الضيوف', b.guests], ['تاريخ الوصول', b.checkin], ['تاريخ المغادرة', b.checkout], ['عدد الليالي', b.nights],
+    ['سعر الليلة', b.pricePerNight + ' د.ل'], ['الإجمالي', b.total + ' د.ل'], ['حالة الحجز', 'مؤكد']];
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال تأكيد حجز - ' + escapeHtml(h.name) + '</title><style>' +
+    '*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#26324d;margin:0;padding:28px;background:#fff}' +
+    '.receipt{max-width:720px;margin:auto;border:2px solid #354b78;border-radius:16px;padding:28px}' +
+    'header{text-align:center;padding:18px;background:linear-gradient(120deg,#1a2a6c,#8f3439);color:#fff;border-radius:10px;margin-bottom:22px}' +
+    'h1{margin:0 0 6px;font-size:28px}.sub{margin:0}.tag{text-align:center;color:#1e562a;font-weight:bold;font-size:20px;margin:15px 0}' +
+    'table{width:100%;border-collapse:collapse}td{padding:11px;border-bottom:1px solid #e4e7ef}td:first-child{font-weight:bold;width:38%;color:#354b78}' +
+    '.total{font-size:21px;font-weight:bold;color:#8f3439}.foot{text-align:center;margin-top:24px;color:#667085;font-size:13px}' +
+    '.actions{text-align:center;margin-top:20px}.actions button{padding:10px 24px;border:0;border-radius:8px;background:#1a2a6c;color:#fff;font-size:16px;cursor:pointer}' +
+    '@media print{body{padding:0}.receipt{border:1px solid #999;max-width:none}.actions{display:none}}' +
+    '</style></head><body><main class="receipt"><header><h1>' + escapeHtml(h.name) + '</h1><p class="sub">إيصال تأكيد حجز</p></header><div class="tag">✔ تم تأكيد الحجز</div><table>' +
+    rows.map(([k, v]) => '<tr><td>' + escapeHtml(k) + '</td><td class="' + (k === 'الإجمالي' ? 'total' : '') + '">' + escapeHtml(v) + '</td></tr>').join('') +
+    '</table><p class="foot">' + escapeHtml('هاتف: ' + h.phone + ' | البريد: ' + h.email) + '<br>تم تأكيد هذا الحجز من إدارة الفندق. نتشرف باستقبالكم.</p>' +
+    '<div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>');
+  w.document.close(); w.focus();
+}
+async function sendConfirmEmail(b) {
+  const tid = (settings.texts.customerTemplate || '').trim();
+  if (!tid) return { ok: false, reason: 'لم يُضف معرّف قالب بريد الزبائن (تبويب النصوص).' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email || '')) return { ok: false, reason: 'بريد الزبون غير صالح.' };
+  if (!window.emailjs) return { ok: false, reason: 'مكتبة EmailJS لم تُحمَّل.' };
+  const h = hotelInfo();
+  try {
+    emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+    await emailjs.send(EMAILJS_SERVICE_ID, tid, {
+      to_email: b.email, customer_name: b.name, hotel_name: h.name, hotel_phone: h.phone, hotel_email: h.email,
+      booking_id: b.id, room_type: b.roomType, guests: String(b.guests), check_in: b.checkin, check_out: b.checkout,
+      nights: String(b.nights), price_per_night: b.pricePerNight + ' د.ل', total_price: b.total + ' د.ل'
+    });
+    return { ok: true };
+  } catch (e) { return { ok: false, reason: String((e && (e.text || e.message)) || 'unknown') }; }
+}
+async function afterConfirm(b) {
+  say('bkMsg', 'تم تأكيد الحجز. جارٍ إرسال بريد التأكيد للزبون...', true);
+  const r = await sendConfirmEmail(b);
+  say('bkMsg', r.ok
+    ? 'تم تأكيد الحجز وأُرسل بريد التأكيد إلى ' + b.email + '. تقدر تطبع الإيصال أو ترسل واتساب من نفس الصف.'
+    : 'تم تأكيد الحجز. لم يُرسل البريد: ' + r.reason + ' تقدر ترسل واتساب أو تطبع الإيصال من نفس الصف.', r.ok);
+}
+
 /* ---------- الحجوزات ---------- */
 async function loadBookings() {
   const body = $('bkBody'); body.textContent = '';
@@ -406,12 +482,14 @@ function roomFree(b) {
   return n < cap;
 }
 async function setStatus(b, next) {
-  if (b.status === 'cancelled' && next !== 'cancelled' && !roomFree(b)) { say('globalMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ، لا يمكن استعادة الحجز.', false); return; }
+  const prev = b.status;
+  if (b.status === 'cancelled' && next !== 'cancelled' && !roomFree(b)) { say('bkMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ، لا يمكن استعادة الحجز.', false); return; }
   try {
     await withTimeout(updateDoc(doc(db, 'bookings', b.id), { status: next }));
     try { await updateDoc(doc(db, 'availability', b.id), { status: next }); } catch (_) {}
-    b.status = next; say('globalMsg', ''); renderBookings();
-  } catch (err) { say('globalMsg', 'تعذر التحديث: ' + errText(err), false); }
+    b.status = next; say('bkMsg', ''); renderBookings();
+    if (next === 'confirmed' && prev !== 'confirmed') afterConfirm(b);
+  } catch (err) { say('bkMsg', 'تعذر التحديث: ' + errText(err), false); }
 }
 function twoStep(btn, label, fn) {
   let armed = false;
@@ -436,6 +514,12 @@ function renderBookings() {
       const c1 = mkBtn('تأكيد'); c1.addEventListener('click', () => setStatus(b, 'confirmed')); ac.appendChild(c1);
       const c2 = mkBtn('إلغاء الحجز', 'warn'); twoStep(c2, 'إلغاء الحجز', () => setStatus(b, 'cancelled')); ac.appendChild(c2);
     } else if (b.status === 'confirmed') {
+      const pr = mkBtn('طباعة الإيصال'); pr.addEventListener('click', () => printReceipt(b)); ac.appendChild(pr);
+      const wa = mkBtn('واتساب'); wa.addEventListener('click', () => openWhatsApp(b)); ac.appendChild(wa);
+      const em = mkBtn('إرسال بريد'); em.addEventListener('click', async () => {
+        em.disabled = true; const r = await sendConfirmEmail(b); em.disabled = false;
+        say('bkMsg', r.ok ? 'أُرسل بريد التأكيد إلى ' + b.email : 'تعذر إرسال البريد: ' + r.reason, r.ok);
+      }); ac.appendChild(em);
       const c1 = mkBtn('إرجاع لبانتظار', 'gray'); c1.addEventListener('click', () => setStatus(b, 'pending')); ac.appendChild(c1);
       const c2 = mkBtn('إلغاء الحجز', 'warn'); twoStep(c2, 'إلغاء الحجز', () => setStatus(b, 'cancelled')); ac.appendChild(c2);
     } else {
@@ -448,7 +532,7 @@ function renderBookings() {
         await withTimeout(deleteDoc(doc(db, 'bookings', b.id)));
         try { await deleteDoc(doc(db, 'availability', b.id)); } catch (_) {}
         bookings = bookings.filter(x => x.id !== b.id); renderBookings();
-      } catch (err) { say('globalMsg', 'تعذر الحذف: ' + errText(err), false); del.disabled = false; }
+      } catch (err) { say('bkMsg', 'تعذر الحذف: ' + errText(err), false); del.disabled = false; }
     });
     ac.appendChild(del); tr.appendChild(ac); body.appendChild(tr);
   });
