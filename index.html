@@ -431,7 +431,8 @@
         document.body.style.top = ''; document.body.style.position = ''; document.body.style.width = '';
         window.scrollTo(0, previousScrollY); modalContent.style.transform=''; modalContent.style.transition=''; activeCard=null;
     }
-    document.querySelectorAll('.room-card').forEach(card => {
+    function bindRoomCards() { document.querySelectorAll('.room-card:not([data-bound])').forEach(card => {
+        card.dataset.bound = '1';
         const image = card.querySelector('.room-image'); const details = card.querySelector('.room-details');
         if(!image || !details) return;
         card.addEventListener('click', () => {
@@ -461,10 +462,13 @@
             });
         });
     });
+    }
+    bindRoomCards();
     roomModalClose.addEventListener('click', closeRoomModal);
     roomModal.addEventListener('click', (e)=>{ if(e.target===roomModal) closeRoomModal(); });
     document.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && roomModal.classList.contains('open')) closeRoomModal(); });
-    document.querySelectorAll('.book-btn').forEach(btn => {
+    function bindBookButtons() { document.querySelectorAll('.book-btn:not([data-bound])').forEach(btn => {
+        btn.dataset.bound = '1';
         btn.addEventListener('click', (event) => {
             event.stopPropagation();
             roomTypeInput.value = btn.dataset.room;
@@ -476,6 +480,8 @@
             document.querySelector('.booking-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     });
+    }
+    bindBookButtons();
     roomTypeInput.addEventListener('change', () => {
         syncGuestsOptions(roomTypeInput.value);
         updateFilled(roomTypeInput);
@@ -640,27 +646,34 @@
             }
             const c = st.colors || {};
             ['c1', 'c2', 'c3', 'cp'].forEach(k => { if (HEXRE.test(c[k])) document.documentElement.style.setProperty('--' + k, c[k]); });
-            if (Array.isArray(st.rooms)) {
-                let minPrice = null;
-                st.rooms.forEach(r => {
-                    if (!r || !(r.key in roomPrices)) return;
-                    const btn = document.querySelector('.book-btn[data-room="' + r.key + '"]'); if (!btn) return;
-                    const card = btn.closest('.room-card');
-                    if (Number.isInteger(r.price) && r.price > 0) {
+            if (Array.isArray(st.rooms) && st.rooms.length) {
+                const list = st.rooms.slice(0, 12).filter(r => r && typeof r.key === 'string' && r.key.trim() && r.key.length <= 60 && Number.isInteger(r.price) && r.price > 0);
+                if (list.length) {
+                    const grid = document.querySelector('.rooms-grid'); grid.textContent = '';
+                    Object.keys(roomPrices).forEach(k => { delete roomPrices[k]; delete roomInventory[k]; delete maxGuestsByRoom[k]; });
+                    while (roomTypeInput.options.length > 1) roomTypeInput.remove(1);
+                    list.forEach(r => {
                         roomPrices[r.key] = r.price;
-                        card.querySelector('.room-price').textContent = r.price + ' د.ل / ليلة';
-                        const opt = [...roomTypeInput.options].find(o => o.value === r.key); if (opt) opt.textContent = r.key + ' - ' + r.price + ' د.ل';
-                    }
-                    if (Number.isInteger(r.inventory) && r.inventory > 0) roomInventory[r.key] = r.inventory;
-                    if (typeof r.image === 'string' && URLRE.test(r.image)) card.querySelector('.room-image').style.backgroundImage = 'url("' + r.image + '")';
-                    if (Array.isArray(r.features) && r.features.length) {
-                        const ul = card.querySelector('.room-features'); ul.textContent = '';
-                        r.features.slice(0, 12).forEach(f => { if (typeof f === 'string' && f.trim()) { const li = document.createElement('li'); li.textContent = f.trim(); ul.appendChild(li); } });
-                    }
-                });
-                const all = Object.values(roomPrices); minPrice = Math.min(...all);
-                $('tileOffers').textContent = 'غرف فردية ومزدوجة، ديلوكس وأجنحة فاخرة بأسعار تبدأ من ' + minPrice + ' د.ل لليلة.';
-                calculateTotal();
+                        roomInventory[r.key] = Number.isInteger(r.inventory) && r.inventory > 0 ? r.inventory : 1;
+                        maxGuestsByRoom[r.key] = Number.isInteger(r.maxGuests) && r.maxGuests > 0 && r.maxGuests <= 10 ? r.maxGuests : 2;
+                        const card = document.createElement('div'); card.className = 'room-card';
+                        const img = document.createElement('div'); img.className = 'room-image';
+                        img.style.backgroundImage = (typeof r.image === 'string' && URLRE.test(r.image)) ? 'url("' + r.image + '")' : 'linear-gradient(135deg,#1a2a6c,#8f3439)';
+                        const det = document.createElement('div'); det.className = 'room-details';
+                        const h3 = document.createElement('h3'); h3.className = 'room-title'; h3.textContent = r.key;
+                        const ul = document.createElement('ul'); ul.className = 'room-features';
+                        (Array.isArray(r.features) ? r.features : []).slice(0, 12).forEach(f => { if (typeof f === 'string' && f.trim()) { const li = document.createElement('li'); li.textContent = f.trim(); ul.appendChild(li); } });
+                        const pr = document.createElement('div'); pr.className = 'room-price'; pr.textContent = r.price + ' د.ل / ليلة';
+                        const btn = document.createElement('button'); btn.className = 'book-btn'; btn.type = 'button'; btn.dataset.room = r.key; btn.textContent = 'احجز الآن';
+                        det.appendChild(h3); det.appendChild(ul); det.appendChild(pr); det.appendChild(btn);
+                        card.appendChild(img); card.appendChild(det); grid.appendChild(card);
+                        const opt = document.createElement('option'); opt.value = r.key; opt.textContent = r.key + ' - ' + r.price + ' د.ل'; roomTypeInput.appendChild(opt);
+                    });
+                    bindRoomCards(); bindBookButtons();
+                    syncGuestsOptions('');
+                    $('tileOffers').textContent = 'غرف متنوعة وأجنحة فاخرة بأسعار تبدأ من ' + Math.min(...Object.values(roomPrices)) + ' د.ل لليلة.';
+                    calculateTotal();
+                }
             }
             if (Array.isArray(st.services) && st.services.length) {
                 const grid = $('servicesGrid'); grid.textContent = '';
