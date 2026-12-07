@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>إيصال الحجز</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+body{background:#eef1f8;color:#26324d;padding:16px;line-height:1.7}
+.receipt{max-width:720px;margin:0 auto;background:#fff;border:2px solid #354b78;border-radius:16px;padding:22px}
+header{text-align:center;padding:16px;background:linear-gradient(120deg,#1a2a6c,#8f3439);color:#fff;border-radius:10px;margin-bottom:18px}
+h1{font-size:1.6rem;margin-bottom:4px}
+.tag{text-align:center;font-weight:700;font-size:1.15rem;margin:12px 0}
+.tag.confirmed{color:#1e562a}.tag.pending{color:#8a5a00}.tag.cancelled{color:#8a1f1f}
+table{width:100%;border-collapse:collapse}
+td{padding:10px;border-bottom:1px solid #e4e7ef;vertical-align:top}
+td:first-child{font-weight:700;width:38%;color:#354b78}
+td.total{font-size:1.2rem;font-weight:700;color:#8f3439}
+.foot{text-align:center;margin-top:18px;color:#667085;font-size:.88rem}
+.actions{text-align:center;margin-top:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button,a.btn{border:0;border-radius:9px;padding:11px 18px;background:#1a2a6c;color:#fff;font-size:1rem;cursor:pointer;text-decoration:none;display:inline-block}
+button.gray,a.gray{background:#6c757d}
+input{width:100%;padding:12px;border:1px solid #cdd3e3;border-radius:9px;font-size:1rem;margin:10px 0}
+.msg{text-align:center;padding:14px;color:#8a1f1f;font-weight:700}
+@media print{body{background:#fff;padding:0}.receipt{border:1px solid #999}.actions{display:none}}
+</style>
+</head>
+<body>
+<main class="receipt" id="box"><p class="msg" style="color:#26324d">جارٍ تحميل الإيصال...</p></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { initializeFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+const app = initializeApp({
+        apiKey: "AIzaSyDnsdGKYU5YSNKQ6D4xwINmwjdI0TQNdXY",
+        authDomain: "hotel-moez.firebaseapp.com",
+        projectId: "hotel-moez",
+        storageBucket: "hotel-moez.firebasestorage.app",
+        messagingSenderId: "334512452307",
+        appId: "1:334512452307:web:64b2094b8c36aa8f429a26",
+        measurementId: "G-2DCQWE5YND"
+    });
+const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
+const box = document.getElementById('box');
+const withTimeout = (p, ms = 20000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+const id = (new URLSearchParams(location.search).get('id') || '').trim();
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function showLookup(message) {
+  box.textContent = '';
+  const h = el('header'); h.appendChild(el('h1', 'استرجاع إيصال الحجز')); box.appendChild(h);
+  if (message) box.appendChild(el('p', message, 'msg'));
+  box.appendChild(el('p', 'اكتب رقم حجزك (أو الصق رابط الإيصال) لعرض الإيصال.'));
+  const inp = el('input'); inp.placeholder = 'رقم الحجز'; box.appendChild(inp);
+  const go = el('button', 'عرض الإيصال');
+  go.addEventListener('click', () => {
+    let v = inp.value.trim(); const m = v.match(/id=([A-Za-z0-9]{20})/); if (m) v = m[1];
+    if (!/^[A-Za-z0-9]{20}$/.test(v)) { showLookup('رقم الحجز غير صحيح.'); return; }
+    location.href = 'receipt.html?id=' + v;
+  });
+  const a = el('div', null, 'actions'); a.appendChild(go);
+  const home = el('a', 'الصفحة الرئيسية', 'btn gray'); home.href = './'; a.appendChild(home); box.appendChild(a);
+}
+async function main() {
+  if (!/^[A-Za-z0-9]{20}$/.test(id)) return showLookup('');
+  let b, site = {};
+  try {
+    const snap = await withTimeout(getDoc(doc(db, 'bookings', id)));
+    if (!snap.exists()) return showLookup('لم نجد حجزاً بهذا الرقم. تأكد من الرقم وحاول مرة ثانية.');
+    b = snap.data();
+  } catch (e) { return showLookup('تعذر تحميل الإيصال الآن. تأكد من الاتصال وحاول مرة ثانية.'); }
+  try { const s = await withTimeout(getDoc(doc(db, 'settings', 'site')), 8000); if (s.exists()) site = (s.data().texts) || {}; } catch (_) {}
+  const hotel = site.hotelName || 'Hotel Moez', phone = site.phone || '0923884325', mail = site.email || '';
+  document.title = 'إيصال حجز - ' + hotel;
+  const st = b.status === 'confirmed' ? ['confirmed', '✔ تم تأكيد الحجز', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'هذا الحجز ملغي', 'ملغي'] : ['pending', 'طلبك مسجّل وبانتظار تأكيد إدارة الفندق', 'بانتظار تأكيد إدارة الفندق'];
+  box.textContent = '';
+  const h = el('header'); h.appendChild(el('h1', hotel)); h.appendChild(el('p', 'إيصال حجز')); box.appendChild(h);
+  box.appendChild(el('div', st[1], 'tag ' + st[0]));
+  const rows = [['رقم الحجز', id], ['اسم النزيل', b.name], ['رقم الهاتف', b.phone], ['نوع الغرفة', b.roomType], ['عدد الضيوف', b.guests],
+    ['تاريخ الوصول', b.checkin], ['تاريخ المغادرة', b.checkout], ['عدد الليالي', b.nights]];
+  if (b.extrasText) rows.push(['الخدمات الإضافية', b.extrasText]);
+  rows.push(['سعر الليلة', b.pricePerNight + ' د.ل'], ['الإجمالي', b.total + ' د.ل'], ['حالة الحجز', st[2]]);
+  const t = el('table');
+  rows.forEach(([k, v]) => { const tr = el('tr'); tr.appendChild(el('td', k)); tr.appendChild(el('td', v == null ? '' : String(v), k === 'الإجمالي' ? 'total' : '')); t.appendChild(tr); });
+  box.appendChild(t);
+  box.appendChild(el('p', 'هاتف: ' + phone + (mail ? ' | البريد: ' + mail : ''), 'foot'));
+  const a = el('div', null, 'actions');
+  const pr = el('button', 'طباعة / حفظ PDF'); pr.addEventListener('click', () => window.print()); a.appendChild(pr);
+  const cp = el('button', 'نسخ رابط الإيصال', 'gray');
+  cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); cp.textContent = 'تم النسخ ✓'; } catch (_) { cp.textContent = 'انسخ الرابط من شريط العنوان'; } });
+  a.appendChild(cp);
+  const wa = el('a', 'مشاركة واتساب', 'btn gray'); wa.href = 'https://wa.me/?text=' + encodeURIComponent('إيصال حجزي في ' + hotel + ':\n' + location.href); wa.target = '_blank'; wa.rel = 'noopener'; a.appendChild(wa);
+  box.appendChild(a);
+}
+main();
+</script>
+</body>
+</html>
