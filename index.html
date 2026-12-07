@@ -849,5 +849,21 @@
     syncGuestsOptions(roomTypeInput.value);
     applySettings();
 </script>
+<script>
+(function () {
+    function cap() {
+        document.querySelectorAll('.room-card').forEach(function (card) {
+            if (card.querySelector('.room-caption')) return;
+            var t = card.querySelector('.room-title'), p = card.querySelector('.room-price');
+            if (!t) return;
+            var c = document.createElement('div'); c.className = 'room-caption';
+            var n = document.createElement('div'); n.className = 'rc-name'; n.textContent = t.textContent;
+            var pr = document.createElement('div'); pr.className = 'rc-price'; pr.textContent = p ? p.textContent : '';
+            c.appendChild(n); c.appendChild(pr); card.appendChild(c);
+        });
+    }
+    cap();
+})();
+</script>
 </body>
 </html>
