@@ -110,7 +110,7 @@ button.warn{background:#b8741a}
 
     <section id="tab-extras" class="card hidden">
       <h2>الخدمات الإضافية</h2>
-      <p class="hint">خدمات اختيارية يضيفها الزبون لحجزه، ولكل خدمة سعر. "لكل ليلة" تتضاعف مع عدد الليالي، و"مرة واحدة" تُحسب مرة واحدة. الحد الأقصى 8 خدمات.</p>
+      <p class="hint">خدمات اختيارية يضيفها الزبون لحجزه، ولكل خدمة سعر. "لكل ليلة" تتضاعف مع عدد الليالي، و"مرة واحدة" تُحسب مرة واحدة، و"الزبون يختار" يترك له الاختيار بين الاثنين. الحد الأقصى 8 خدمات.</p>
       <div id="extrasForm"></div>
       <button id="addExtra" type="button" style="margin-bottom:10px">+ إضافة خدمة</button>
       <div id="extrasMsg"></div>
@@ -589,7 +589,7 @@ function renderExtras() {
     const grid = document.createElement('div'); grid.className = 'row2'; grid.style.marginTop = '8px';
     const pr = document.createElement('input'); pr.type = 'number'; pr.className = 'x-price'; pr.inputMode = 'numeric'; pr.min = '1'; pr.placeholder = 'السعر (د.ل)'; pr.value = x.price || '';
     const per = document.createElement('select'); per.className = 'x-per';
-    [['night', 'لكل ليلة'], ['once', 'مرة واحدة']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; if (x.per === v) o.selected = true; per.appendChild(o); });
+    [['night', 'لكل ليلة'], ['once', 'مرة واحدة'], ['choice', 'الزبون يختار (مرة أو كل ليلة)']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; if (x.per === v) o.selected = true; per.appendChild(o); });
     grid.appendChild(pr); grid.appendChild(per);
     const lab = document.createElement('label'); lab.style.cssText = 'display:flex;align-items:center;gap:8px';
     const ac = document.createElement('input'); ac.type = 'checkbox'; ac.className = 'x-active'; ac.style.cssText = 'width:20px;height:20px'; ac.checked = x.active !== false;
@@ -631,12 +631,18 @@ function utcMs(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(
 function nightsOf(a, b) { return Math.round((utcMs(b) - utcMs(a)) / 86400000); }
 function manualCalc() {
   const r = settings.rooms.find(x => x.key === $('m-room').value), ci = $('m-in').value, co = $('m-out').value;
-  if (!r || !ci || !co || co <= ci) return { nights: 0, total: 0, base: 0, extrasTotal: 0, ids: [], text: '', room: r };
+  if (!r || !ci || !co || co <= ci) return { nights: 0, total: 0, base: 0, extrasTotal: 0, ids: [], nightIds: [], text: '', room: r };
   const nights = nightsOf(ci, co);
-  const picked = [...document.querySelectorAll('#m-extras input:checked')].map(i => settings.extras.find(x => x.id === i.value)).filter(Boolean);
-  const extrasTotal = picked.reduce((sum, x) => sum + (x.per === 'night' ? x.price * nights : x.price), 0);
-  const text = picked.map(x => x.name + (x.per === 'night' ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
-  return { nights, base: nights * r.price, extrasTotal, total: nights * r.price + extrasTotal, ids: picked.map(x => x.id), text, room: r };
+  const modeOf = (x) => {
+    if (x.per !== 'choice') return x.per;
+    const cb = document.querySelector('#m-extras input[type=checkbox][value="' + x.id + '"]');
+    const sel = cb && cb.closest('.m-wrap').querySelector('select');
+    return sel && sel.value === 'night' ? 'night' : 'once';
+  };
+  const picked = [...document.querySelectorAll('#m-extras input[type=checkbox]:checked')].map(i => settings.extras.find(x => x.id === i.value)).filter(Boolean);
+  const extrasTotal = picked.reduce((sum, x) => sum + (modeOf(x) === 'night' ? x.price * nights : x.price), 0);
+  const text = picked.map(x => x.name + (modeOf(x) === 'night' ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
+  return { nights, base: nights * r.price, extrasTotal, total: nights * r.price + extrasTotal, ids: picked.map(x => x.id), nightIds: picked.filter(x => x.per === 'choice' && modeOf(x) === 'night').map(x => x.id), text, room: r };
 }
 function renderManual() {
   const f = $('manualForm'); f.textContent = '';
@@ -655,9 +661,17 @@ function renderManual() {
   const act = settings.extras.filter(x => x.active !== false && x.name && x.price > 0);
   const ex = document.createElement('div'); ex.id = 'm-extras';
   act.forEach(x => {
+    const wrap = document.createElement('div'); wrap.className = 'm-wrap';
     const lab = document.createElement('label'); lab.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:400';
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = x.id; cb.style.cssText = 'width:20px;height:20px'; cb.addEventListener('change', showManual);
-    lab.appendChild(cb); lab.appendChild(document.createTextNode(x.name + ' — ' + x.price + ' د.ل ' + (x.per === 'night' ? 'لكل ليلة' : 'مرة واحدة'))); ex.appendChild(lab);
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = x.id; cb.style.cssText = 'width:20px;height:20px';
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(x.name + ' — ' + x.price + ' د.ل ' + (x.per === 'night' ? 'لكل ليلة' : x.per === 'once' ? 'مرة واحدة' : '(مرة أو كل ليلة)'))); wrap.appendChild(lab);
+    if (x.per === 'choice') {
+      const sel = document.createElement('select'); sel.style.display = 'none';
+      [['once', 'مرة واحدة'], ['night', 'كل ليلة']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+      sel.addEventListener('change', showManual); wrap.appendChild(sel);
+      cb.addEventListener('change', () => { sel.style.display = cb.checked ? '' : 'none'; showManual(); });
+    } else { cb.addEventListener('change', showManual); }
+    ex.appendChild(wrap);
   });
   if (act.length) { const l = document.createElement('label'); l.textContent = 'خدمات إضافية'; f.appendChild(l); }
   f.appendChild(ex);
@@ -689,7 +703,7 @@ async function saveManual() {
     const used = bookings.filter(x => x.roomType === c.room.key && x.status !== 'cancelled' && ci < x.checkout && co > x.checkin).length;
     if (used >= c.room.inventory) { say('manualMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ.', false); btn.disabled = false; return; }
     const payload = { name, email, phone, roomType: c.room.key, guests: String(guests), checkin: ci, checkout: co, nights: c.nights, pricePerNight: c.room.price,
-      total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, createdAt: new Date().toISOString(), status: 'pending' };
+      total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, extrasNights: c.nightIds, createdAt: new Date().toISOString(), status: 'pending' };
     const ref = await withTimeout(addDoc(collection(db, 'bookings'), payload));
     await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: 'pending' }));
     const b = { id: ref.id, ...payload };
