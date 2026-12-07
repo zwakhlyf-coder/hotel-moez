@@ -145,6 +145,13 @@
         .room-card.card-opening { opacity:0; }
         @media(prefers-reduced-motion:reduce){.room-modal-content,#roomModal{transition:none;}}
 
+            .extra-item{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #d5dbea;border-radius:10px;margin-bottom:8px;cursor:pointer;background:#fff}
+        .extra-item input{width:20px;height:20px;flex:none;margin:0}
+        .receipt-link-box{margin-top:14px;padding:14px;border:1px dashed #354b78;border-radius:12px;background:#f6f8fd;text-align:right}
+        .receipt-link-box input{width:100%;padding:10px;border:1px solid #cdd3e3;border-radius:8px;margin:6px 0;font-size:.9rem;direction:ltr}
+        .mini-btn{border:0;border-radius:8px;padding:9px 14px;margin:3px;background:#354b78;color:#fff;font-size:.95rem;cursor:pointer;text-decoration:none;display:inline-block}
+        #lastBookings{max-width:900px;margin:0 auto 14px;padding:0 16px}
+        #lastBookings .lb{background:#fff7e0;border:1px solid #f0d58a;border-radius:12px;padding:12px;text-align:center;font-weight:700}
     </style>
 </head>
 <body class="welcome-locked">
@@ -232,6 +239,7 @@
         </div>
     </section>
 
+    <div id="lastBookings"></div>
     <section class="booking-form">
         <h2 class="form-title">نموذج الحجز</h2>
         <form id="bookingForm">
@@ -242,10 +250,18 @@
             <div class="form-group"><label for="checkin">تاريخ الوصول</label><input type="date" id="checkin" required></div>
             <div class="form-group"><label for="checkout">تاريخ المغادرة</label><input type="date" id="checkout" required></div>
             <div class="form-group"><label for="guests">عدد الضيوف</label><select id="guests" required><option value="1">1 ضيف</option><option value="2">2 ضيف</option><option value="3">3 ضيوف</option><option value="4">4 ضيوف</option></select></div>
+            <div class="form-group" id="extrasBox" style="display:none"><label>خدمات إضافية (اختياري)</label><div id="extrasList"></div></div>
             <div class="form-group" id="totalPriceBox"><label>إجمالي تكلفة الإقامة</label><div id="totalPrice">0 د.ل</div><p id="nightCount">عدد الليالي: 0</p></div>
             <div id="confirmationMessage"></div>
             <button type="submit" class="submit-btn">تأكيد الحجز</button>
         </form>
+    </section>
+
+    <section class="booking-form" id="lookupBox">
+        <h2 class="form-title">استرجاع إيصال حجزك</h2>
+        <div class="form-group"><label for="lookupId">رقم الحجز</label><input type="text" id="lookupId" placeholder="الصق رقم الحجز أو رابط الإيصال هنا" autocomplete="off"></div>
+        <div id="lookupMsg"></div>
+        <button type="button" class="submit-btn" id="lookupBtn">عرض الإيصال</button>
     </section>
 </div>
 
@@ -334,13 +350,18 @@
     function nightsBetween(a, b) {
         return Math.round((toUtcMidnightMs(b) - toUtcMidnightMs(a)) / 86400000);
     }
+    let extrasConfig = [];
     function calculateTotal() {
         const room = roomTypeInput.value, ci = checkinInput.value, co = checkoutInput.value;
         const nights = ci && co && co > ci ? nightsBetween(ci, co) : 0;
-        const total = roomPrices[room] && nights > 0 ? nights * roomPrices[room] : 0;
+        const base = roomPrices[room] && nights > 0 ? nights * roomPrices[room] : 0;
+        const picked = base > 0 ? [...document.querySelectorAll('#extrasList input:checked')].map(i => extrasConfig.find(x => x.id === i.value)).filter(Boolean) : [];
+        const extrasTotal = picked.reduce((sum, x) => sum + (x.per === 'night' ? x.price * nights : x.price), 0);
+        const total = base + extrasTotal;
+        const extrasText = picked.map(x => x.name + (x.per === 'night' ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
         $('totalPrice').textContent = total + ' د.ل';
-        $('nightCount').textContent = 'عدد الليالي: ' + nights;
-        return { nights, total, pricePerNight: roomPrices[room] || 0 };
+        $('nightCount').textContent = 'عدد الليالي: ' + nights + (extrasTotal ? ' (تشمل الخدمات الإضافية: ' + extrasTotal + ' د.ل)' : '');
+        return { nights, total, pricePerNight: roomPrices[room] || 0, extrasTotal, extraIds: picked.map(x => x.id), extrasText };
     }
     function resetBookingFormState() {
         bookingForm.reset();
@@ -390,7 +411,7 @@
         const rows = [
             ['رقم الحجز', booking.id], ['اسم النزيل', booking.name], ['البريد الإلكتروني', booking.email],
             ['رقم الهاتف', booking.phone], ['نوع الغرفة', booking.roomType], ['عدد الضيوف', booking.guests],
-            ['تاريخ الوصول', booking.checkin], ['تاريخ المغادرة', booking.checkout], ['عدد الليالي', booking.nights],
+            ['تاريخ الوصول', booking.checkin], ['تاريخ المغادرة', booking.checkout], ['عدد الليالي', booking.nights], ...(booking.extrasText ? [['الخدمات الإضافية', booking.extrasText]] : []),
             ['سعر الليلة', booking.pricePerNight + ' د.ل'], ['الإجمالي', booking.total + ' د.ل'],
             ['حالة الطلب', booking.status === 'confirmed' ? 'مؤكد' : 'بانتظار تأكيد إدارة الفندق']
         ];
@@ -532,7 +553,7 @@
             return;
         }
 
-        const { nights, total, pricePerNight } = calculateTotal();
+        const { nights, total, pricePerNight, extrasTotal, extraIds, extrasText } = calculateTotal();
         if (!nights || !total) {
             showMessage('يرجى التأكد من نوع الغرفة وتواريخ الإقامة.');
             submitButton.disabled = false;
@@ -544,6 +565,7 @@
             name, email, phone, roomType,
             guests: String(guests), checkin, checkout,
             nights, pricePerNight, total,
+            extras: extraIds, extrasText, extrasTotal,
             createdAt: new Date().toISOString(),
             status: 'pending'
         };
@@ -581,6 +603,8 @@
         }
 
         const booking = { id: bookingId, ...bookingPayload };
+        const receiptLink = receiptUrl(bookingId);
+        rememberBooking(bookingId);
 
         const EMAILJS_PUBLIC_KEY = 'ecTgFPoFOWs4aiiHJ';
         const EMAILJS_SERVICE_ID = 'service_mjp8qkf';
@@ -601,6 +625,19 @@
             console.error('EmailJS error:', emailError);
         }
 
+        let custEmailSent = false;
+        if (bookedTemplateId && email && window.emailjs) {
+            try {
+                await emailjs.send(EMAILJS_SERVICE_ID, bookedTemplateId, {
+                    to_email: email, customer_name: name, hotel_name: siteTexts.name, hotel_phone: siteTexts.phone,
+                    booking_id: bookingId, room_type: roomType, guests: String(guests), check_in: checkin, check_out: checkout,
+                    nights: String(nights), extras_text: extrasText || 'لا يوجد', price_per_night: pricePerNight + ' د.ل',
+                    total_price: total + ' د.ل', receipt_link: receiptLink
+                });
+                custEmailSent = true;
+            } catch (e) { console.warn('Customer email failed:', e && (e.text || e.message)); }
+        }
+
         resetBookingFormState();
 
         showMessage(
@@ -608,7 +645,9 @@
             'رقم الحجز: ' + bookingId + '\n' +
             'الاسم: ' + name + '\nالغرفة: ' + roomType + '\nعدد الضيوف: ' + guests + '\n' +
             'الوصول: ' + checkin + '\nالمغادرة: ' + checkout + '\nعدد الليالي: ' + nights + '\n' +
+            (extrasText ? 'الخدمات الإضافية: ' + extrasText + '\n' : '') +
             'الإجمالي: ' + total + ' د.ل\n' +
+            (custEmailSent ? 'أرسلنا نسخة من إيصالك إلى بريدك الإلكتروني.\n' : '') +
             (emailSent ? 'تم إرسال التفاصيل إلى إدارة الفندق عبر البريد.' : 'تنبيه: تم الحفظ في قاعدة البيانات لكن لم يتأكد إرسال البريد؛ يُرجى التواصل مع الفندق لتأكيد الطلب. [email: ' + emailError + ']'),
             true
         );
@@ -618,11 +657,62 @@
         printBtn.addEventListener('click', () => printReceipt(booking));
         confirmationMessage.appendChild(document.createElement('br'));
         confirmationMessage.appendChild(printBtn);
+        addReceiptLinkBox(confirmationMessage, bookingId);
+        showLastBookings();
 
         submitButton.disabled = false;
         submitButton.textContent = 'تأكيد الحجز';
     });
 
+
+        let bookedTemplateId = '';
+    let siteTexts = { name: 'Hotel Moez', phone: '0923884325' };
+    function receiptUrl(id) { return new URL('receipt.html?id=' + encodeURIComponent(id), location.href).href; }
+    function rememberBooking(id) {
+        try {
+            const list = JSON.parse(localStorage.getItem('hm_bookings') || '[]').filter(x => x && x.id !== id);
+            list.unshift({ id, t: Date.now() });
+            localStorage.setItem('hm_bookings', JSON.stringify(list.slice(0, 3)));
+        } catch (_) {}
+    }
+    function showLastBookings() {
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem('hm_bookings') || '[]'); } catch (_) {}
+        list = list.filter(x => x && /^[A-Za-z0-9]{20}$/.test(x.id));
+        const box = $('lastBookings'); box.textContent = '';
+        if (!list.length) return;
+        const d = document.createElement('div'); d.className = 'lb';
+        d.appendChild(document.createTextNode('لديك حجز سابق على هذا الجهاز: '));
+        list.forEach((x, i) => {
+            const a = document.createElement('a'); a.className = 'mini-btn'; a.href = receiptUrl(x.id);
+            a.textContent = 'عرض إيصال الحجز ' + (i + 1) + ' (' + new Date(x.t).toLocaleDateString('ar') + ')'; d.appendChild(a);
+        });
+        box.appendChild(d);
+    }
+    async function copyText(text, btn) {
+        try { await navigator.clipboard.writeText(text); btn.textContent = 'تم النسخ ✓'; }
+        catch (_) { btn.textContent = 'اضغط مطولاً على النص للنسخ'; }
+    }
+    function addReceiptLinkBox(container, bookingId) {
+        const link = receiptUrl(bookingId);
+        const box = document.createElement('div'); box.className = 'receipt-link-box';
+        const p = document.createElement('p'); p.textContent = 'احتفظ برقم حجزك ورابط الإيصال، لتسترجع إيصالك في أي وقت:'; box.appendChild(p);
+        const i1 = document.createElement('input'); i1.readOnly = true; i1.value = bookingId; box.appendChild(i1);
+        const c1 = document.createElement('button'); c1.type = 'button'; c1.className = 'mini-btn'; c1.textContent = 'نسخ رقم الحجز'; c1.addEventListener('click', () => copyText(bookingId, c1)); box.appendChild(c1);
+        const i2 = document.createElement('input'); i2.readOnly = true; i2.value = link; box.appendChild(i2);
+        const c2 = document.createElement('button'); c2.type = 'button'; c2.className = 'mini-btn'; c2.textContent = 'نسخ رابط الإيصال'; c2.addEventListener('click', () => copyText(link, c2)); box.appendChild(c2);
+        const wa = document.createElement('a'); wa.className = 'mini-btn'; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'إرسال الرابط لنفسي عبر واتساب';
+        wa.href = 'https://wa.me/?text=' + encodeURIComponent('إيصال حجزي في ' + siteTexts.name + ':\n' + link); box.appendChild(wa);
+        const op = document.createElement('a'); op.className = 'mini-btn'; op.href = link; op.textContent = 'فتح الإيصال'; box.appendChild(op);
+        container.appendChild(box);
+    }
+    $('lookupBtn').addEventListener('click', () => {
+        let v = $('lookupId').value.trim(); const m = v.match(/id=([A-Za-z0-9]{20})/); if (m) v = m[1];
+        const out = $('lookupMsg'); out.textContent = '';
+        if (!/^[A-Za-z0-9]{20}$/.test(v)) { out.textContent = 'رقم الحجز غير صحيح، وهو 20 حرفاً وأرقاماً.'; out.style.cssText = 'color:#8a1f1f;font-weight:700;margin-bottom:10px'; return; }
+        location.href = receiptUrl(v);
+    });
+    showLastBookings();
 
     const URLRE = /^https:\/\/[^\s"'()<>\\]+$/;
     const HEXRE = /^#[0-9a-fA-F]{6}$/;
@@ -637,6 +727,9 @@
             setText('welcomeTitle', t.welcomeTitle); setText('welcomeText', t.welcomeText);
             setText('roomsTitle', t.roomsTitle); setText('servicesTitle', t.servicesTitle);
             if (t.hotelName) document.title = t.hotelName + ' - موقع حجز فندقي';
+            if (typeof t.hotelName === 'string' && t.hotelName.trim()) siteTexts.name = t.hotelName.trim();
+            if (typeof t.phone === 'string' && t.phone.trim()) siteTexts.phone = t.phone.trim();
+            if (typeof t.bookedTemplate === 'string' && /^template_[A-Za-z0-9_]+$/.test(t.bookedTemplate.trim())) bookedTemplateId = t.bookedTemplate.trim();
             const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
             if (phone || mail) {
                 const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
@@ -674,6 +767,19 @@
                     $('tileOffers').textContent = 'غرف متنوعة وأجنحة فاخرة بأسعار تبدأ من ' + Math.min(...Object.values(roomPrices)) + ' د.ل لليلة.';
                     calculateTotal();
                 }
+            }
+            if (Array.isArray(st.extras)) {
+                extrasConfig = st.extras.filter(x => x && /^e[1-8]$/.test(x.id) && x.active !== false && typeof x.name === 'string' && x.name.trim() && Number.isInteger(x.price) && x.price > 0 && (x.per === 'night' || x.per === 'once'))
+                    .slice(0, 8).map(x => ({ id: x.id, name: x.name.trim().slice(0, 40), price: x.price, per: x.per }));
+                const list = $('extrasList'); list.textContent = '';
+                extrasConfig.forEach(x => {
+                    const lab = document.createElement('label'); lab.className = 'extra-item';
+                    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = x.id; cb.addEventListener('change', calculateTotal);
+                    const sp = document.createElement('span'); sp.textContent = x.name + ' — ' + x.price + ' د.ل ' + (x.per === 'night' ? 'لكل ليلة' : 'مرة واحدة');
+                    lab.appendChild(cb); lab.appendChild(sp); list.appendChild(lab);
+                });
+                $('extrasBox').style.display = extrasConfig.length ? '' : 'none';
+                calculateTotal();
             }
             if (Array.isArray(st.services) && st.services.length) {
                 const grid = $('servicesGrid'); grid.textContent = '';
