@@ -218,6 +218,7 @@
 
     <section class="rooms-section">
         <h2 class="section-title" id="roomsTitle">الغرف المتاحة</h2>
+        <p class="rooms-hint" style="text-align:center;color:#5b6478;margin:-6px 0 14px;font-size:.95rem">اضغط على أي غرفة لعرض تفاصيلها وحجزها</p>
         <div class="rooms-grid">
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1631049307264-da0ec9d70304?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة فردية</h3><ul class="room-features"><li>سرير مفرد واحد</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li></ul><div class="room-price">250 د.ل / ليلة</div><button class="book-btn" data-room="غرفة فردية" data-price="25">احجز الآن</button></div></div>
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة مزدوجة</h3><ul class="room-features"><li>سريرين مفردين</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li><li>ميني بار</li></ul><div class="room-price">350 د.ل / ليلة</div><button class="book-btn" data-room="غرفة مزدوجة" data-price="50">احجز الآن</button></div></div>
@@ -251,7 +252,7 @@
             <div class="form-group"><label for="checkin">تاريخ الوصول</label><input type="date" id="checkin" required></div>
             <div class="form-group"><label for="checkout">تاريخ المغادرة</label><input type="date" id="checkout" required></div>
             <div class="form-group"><label for="guests">عدد الضيوف</label><select id="guests" required><option value="1">1 ضيف</option><option value="2">2 ضيف</option><option value="3">3 ضيوف</option><option value="4">4 ضيوف</option></select></div>
-            <div class="form-group" id="extrasBox" style="display:none"><label>خدمات إضافية (اختياري)</label><div id="extrasList"></div></div>
+            <details class="form-group extras-details" id="extrasBox" style="display:none"><summary id="extrasSummary">➕ خدمات إضافية (اختياري)</summary><div id="extrasList"></div></details>
             <div class="form-group" id="totalPriceBox"><label>إجمالي تكلفة الإقامة</label><div id="totalPrice">0 د.ل</div><p id="nightCount">عدد الليالي: 0</p></div>
             <div id="confirmationMessage"></div>
             <button type="submit" class="submit-btn">تأكيد الحجز</button>
@@ -367,12 +368,17 @@
         const total = base + extrasTotal;
         const extrasText = picked.map(x => x.name + (modeOf(x) === 'night' ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
         const extrasNights = picked.filter(x => x.per === 'choice' && modeOf(x) === 'night').map(x => x.id);
+        const chosen = document.querySelectorAll('#extrasList input[type=checkbox]:checked').length;
+        const es = $('extrasSummary');
+        if (es) es.textContent = '➕ خدمات إضافية (اختياري)' + (chosen ? ' — ' + chosen + ' مختارة' + (extrasTotal ? ' (+' + extrasTotal + ' د.ل)' : '') : '');
         $('totalPrice').textContent = total + ' د.ل';
         $('nightCount').textContent = 'عدد الليالي: ' + nights + (extrasTotal ? ' (تشمل الخدمات الإضافية: ' + extrasTotal + ' د.ل)' : '');
         return { nights, total, pricePerNight: roomPrices[room] || 0, extrasTotal, extraIds: picked.map(x => x.id), extrasText, extrasNights };
     }
     function resetBookingFormState() {
         bookingForm.reset();
+        const eb = $('extrasBox'); if (eb) eb.open = false;
+        document.querySelectorAll('#extrasList select').forEach(x => { x.style.display = 'none'; });
         checkoutInput.min = today;
         syncGuestsOptions('');
         document.querySelectorAll('.room-card').forEach(c => c.classList.remove('selected-card'));
@@ -432,7 +438,27 @@
             .total{font-size:21px;font-weight:bold;color:#8f3439}.foot{text-align:center;margin-top:24px;color:#667085;font-size:13px}
             .actions{text-align:center;margin-top:20px}.actions button{padding:10px 24px;border:0;border-radius:8px;background:#1a2a6c;color:#fff;font-size:16px;cursor:pointer}
             @media print{body{padding:0}.receipt{border:1px solid #999;max-width:none}.actions{display:none}}
-        </style></head><body><main class="receipt"><header><h1>Hotel Moez</h1><p class="sub">إيصال طلب حجز إقامة</p></header><div class="tag">إيصال حجز</div><table>${rows.map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td class="${k==='الإجمالي'?'total':''}">${escapeHtml(v)}</td></tr>`).join('')}</table><p class="foot">هاتف: 0923884325 | البريد: zwakhlyf@gmail.com<br>هذا الإيصال يثبت تسجيل طلب الحجز ولا يُعد تأكيداً نهائياً إلا بعد اعتماد إدارة الفندق.</p><div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>`);
+
+        /* عرض الغرف: بطاقتان بجانب بعض مع اسم الغرفة وسعرها على الصورة */
+        .rooms-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; }
+        .room-card { height: 190px !important; border-radius: 14px !important; position: relative; }
+        .room-card .room-image { border-radius: 14px !important; }
+        .room-card .room-image::after { content: none !important; }
+        .room-caption { position: absolute; inset: auto 0 0; padding: 22px 8px 10px; text-align: center; color: #fff; z-index: 2; background: linear-gradient(transparent, rgba(15,24,55,.88)); border-radius: 0 0 14px 14px; }
+        .room-caption .rc-name { font-weight: 700; font-size: .98rem; line-height: 1.3; }
+        .room-caption .rc-price { font-size: .88rem; font-weight: 700; color: #ffd77a; }
+        @media (min-width: 720px) {
+            .rooms-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) !important; gap: 18px !important; }
+            .room-card { height: 250px !important; }
+        }
+        /* الخدمات الإضافية: قسم مختصر يتوسع عند الضغط */
+        .extras-details summary { cursor: pointer; font-weight: 700; padding: 13px 14px; border: 1px solid #d5dbea; border-radius: 12px; background: #f6f8fd; color: var(--c1); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .extras-details summary::-webkit-details-marker { display: none; }
+        .extras-details summary::after { content: "▾"; transition: transform .2s; }
+        .extras-details[open] summary { border-radius: 12px 12px 0 0; }
+        .extras-details[open] summary::after { transform: rotate(180deg); }
+        .extras-details #extrasList { padding: 10px; border: 1px solid #d5dbea; border-top: 0; border-radius: 0 0 12px 12px; background: #fff; }
+    </style></head><body><main class="receipt"><header><h1>Hotel Moez</h1><p class="sub">إيصال طلب حجز إقامة</p></header><div class="tag">إيصال حجز</div><table>${rows.map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td class="${k==='الإجمالي'?'total':''}">${escapeHtml(v)}</td></tr>`).join('')}</table><p class="foot">هاتف: 0923884325 | البريد: zwakhlyf@gmail.com<br>هذا الإيصال يثبت تسجيل طلب الحجز ولا يُعد تأكيداً نهائياً إلا بعد اعتماد إدارة الفندق.</p><div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>`);
         receiptWindow.document.close();
         receiptWindow.focus();
     }
@@ -460,8 +486,18 @@
         document.body.style.top = ''; document.body.style.position = ''; document.body.style.width = '';
         window.scrollTo(0, previousScrollY); modalContent.style.transform=''; modalContent.style.transition=''; activeCard=null;
     }
+    function addCaption(card) {
+        if (card.querySelector('.room-caption')) return;
+        const t = card.querySelector('.room-title'), p = card.querySelector('.room-price');
+        if (!t) return;
+        const c = document.createElement('div'); c.className = 'room-caption';
+        const n = document.createElement('div'); n.className = 'rc-name'; n.textContent = t.textContent;
+        const pr = document.createElement('div'); pr.className = 'rc-price'; pr.textContent = p ? p.textContent : '';
+        c.appendChild(n); c.appendChild(pr); card.appendChild(c);
+    }
     function bindRoomCards() { document.querySelectorAll('.room-card:not([data-bound])').forEach(card => {
         card.dataset.bound = '1';
+        addCaption(card);
         const image = card.querySelector('.room-image'); const details = card.querySelector('.room-details');
         if(!image || !details) return;
         card.addEventListener('click', () => {
