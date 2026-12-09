@@ -50,6 +50,9 @@ td button{padding:6px 10px;font-size:.85rem;margin:2px}
 .av-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #dde2ef}
 .av-ok{color:#1e562a;font-weight:700}.av-no{color:#a83232;font-weight:700}
 .cancelled{background:#e2e3e5;color:#444}
+.stale{background:#fde8d4;color:#8a4a00}
+.tplbtn{background:#fff;color:#26324d;border:2px solid #dde2ef;padding:10px;text-align:center}
+.tplbtn.on{border-color:#1a2a6c;background:#f3f6ff;font-weight:700}
 button.warn{background:#b8741a}
 </style>
 </head>
@@ -75,7 +78,7 @@ button.warn{background:#b8741a}
       <button data-tab="rooms" type="button">🛏️ الغرف والأسعار</button>
       <button data-tab="extras" type="button">➕ الخدمات الإضافية</button>
       <button data-tab="texts" type="button">📝 النصوص والمميزات</button>
-      <button data-tab="design" type="button">🎨 الألوان</button>
+      <button data-tab="design" type="button">🎨 التصميم والإعدادات</button>
     </div>
     <div id="globalMsg"></div>
 
@@ -90,6 +93,7 @@ button.warn{background:#b8741a}
         <summary style="cursor:pointer;font-weight:700;color:#1a2a6c">➕ إضافة حجز يدوي (اتصال / واتساب)</summary>
         <div id="manualForm"></div>
       </details>
+      <p class="hint" style="margin-bottom:10px">نصيحة: لا تؤكد الحجز قبل أن يراسلك الزبون عبر واتساب، فهذا يثبت أن رقمه حقيقي. علامة ⚠️ بجانب الاسم تعني أن الرقم أو البريد يبدو وهمياً.</p>
       <div id="bkMsg"></div>
       <div class="table-wrap"><table>
         <thead><tr><th>الاسم</th><th>الهاتف</th><th>الغرفة</th><th>الوصول</th><th>المغادرة</th><th>الضيوف</th><th>الإجمالي</th><th>الحالة</th><th>إجراء</th></tr></thead>
@@ -128,12 +132,17 @@ button.warn{background:#b8741a}
     </section>
 
     <section id="tab-design" class="card hidden">
-      <h2>ألوان الموقع</h2>
-      <div class="colors" id="colorsForm"></div>
-      <div id="colorPreview" class="preview" style="height:70px"></div>
+      <h2>التصميم والإعدادات</h2>
+      <div id="designForm"></div>
       <div id="designMsg"></div>
-      <button class="save" id="saveDesign" type="button">حفظ الألوان</button>
-      <button class="gray save" id="resetDesign" type="button" style="margin-top:10px">إرجاع الألوان الأصلية</button>
+      <button class="save" id="saveDesign" type="button">حفظ التصميم</button>
+      <h2 style="margin-top:28px">نسخ الإعدادات بين الفنادق</h2>
+      <p class="hint">صدّر إعدادات هذا الفندق كملف، ثم استوردها في لوحة فندق آخر وعدّل عليها. لا يشمل الحجوزات ولا معرّفات EmailJS.</p>
+      <button id="exportSettings" type="button" class="gray">تصدير الإعدادات</button>
+      <label style="margin-top:14px">استيراد ملف إعدادات</label>
+      <input type="file" id="importFile" accept=".json,application/json">
+      <div id="importMsg"></div>
+      <button id="importApply" type="button" class="danger hidden" style="margin-top:8px">تأكيد استيراد الإعدادات</button>
     </section>
   </div>
 </div>
@@ -222,8 +231,14 @@ async function loadSettings() {
       colors: { ...DEFAULTS.colors, ...(d.colors || {}) },
       rooms,
       services: Array.isArray(d.services) && d.services.length ? d.services : DEFAULTS.services,
-      extras: Array.isArray(d.extras) ? d.extras.filter(x => x && /^e[1-8]$/.test(x.id)) : []
+      extras: Array.isArray(d.extras) ? d.extras.filter(x => x && /^e[1-8]$/.test(x.id)) : [],
+      design: d.design && typeof d.design === 'object' ? d.design : {},
+      currency: typeof d.currency === 'string' && d.currency ? d.currency : 'د.ل',
+      dialCode: /^\d{1,4}$/.test(String(d.dialCode)) ? String(d.dialCode) : '218',
+      phoneRegex: typeof d.phoneRegex === 'string' && d.phoneRegex ? d.phoneRegex : DEFAULT_PHONE_RE,
+      phoneHint: typeof d.phoneHint === 'string' && d.phoneHint ? d.phoneHint : '09XXXXXXXX'
     };
+    setCurrency(settings.currency);
     if (snap.exists() && !d.roomsMap) {
       try { await setDoc(doc(db, 'settings', 'site'), { rooms: settings.rooms, roomsMap: roomsMapOf(settings.rooms) }, { merge: true }); } catch (_) {}
     }
@@ -242,11 +257,18 @@ async function saveSection(patch, msgId, btnId) {
 }
 
 /* ---------- الغرف ---------- */
+function orderRow(i, n, onMove) {
+  const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px';
+  const l = document.createElement('span'); l.textContent = 'الترتيب في الموقع:'; l.style.fontWeight = '700';
+  const inp = document.createElement('input'); inp.type = 'number'; inp.min = '1'; inp.max = String(n); inp.value = String(i + 1); inp.inputMode = 'numeric'; inp.style.width = '80px';
+  inp.addEventListener('change', () => onMove(inp.value)); r.appendChild(l); r.appendChild(inp); return r;
+}
 const ROOM_NAME_BAD = /[.\/\[\]*`\\]/;
 function renderRooms() {
   const box = $('roomsForm'); box.textContent = '';
   settings.rooms.forEach((r, i) => {
     const b = document.createElement('div'); b.className = 'room-block';
+    b.appendChild(orderRow(i, settings.rooms.length, (v) => { settings.rooms = collectRooms(false).rooms; reorder(settings.rooms, i, v); renderRooms(); say('roomsMsg', 'تم تغيير الترتيب. اضغط "حفظ الغرف" لتثبيته.', true); }));
     const field = (labelTxt, cls, type, val) => {
       const w = document.createElement('div');
       const l = document.createElement('label'); l.textContent = labelTxt;
@@ -349,16 +371,24 @@ function renderTexts() {
   const inp2 = document.createElement('input'); inp2.type = 'text'; inp2.id = 't-bookedTemplate'; inp2.maxLength = 60; inp2.placeholder = 'template_xxxxxxx'; inp2.value = settings.texts.bookedTemplate || '';
   const hint2 = document.createElement('p'); hint2.className = 'hint'; hint2.textContent = 'يُرسل للزبون بعد الحجز مباشرة، وفيه رابط إيصاله. لو تركته فاضي ما يُرسل.';
   box.appendChild(l2); box.appendChild(inp2); box.appendChild(hint2);
+  const l3 = document.createElement('label'); l3.textContent = 'رقم واتساب الفندق (اختياري، وإلا يُستخدم رقم الهاتف)';
+  const i3 = document.createElement('input'); i3.type = 'text'; i3.id = 't-whatsapp'; i3.maxLength = 25; i3.placeholder = '09XXXXXXXX'; i3.value = settings.texts.whatsapp || '';
+  box.appendChild(l3); box.appendChild(i3);
+  const l4 = document.createElement('label'); l4.textContent = 'مدة بقاء الحجز المؤقت بالساعات (0 = لا ينتهي)';
+  const i4 = document.createElement('input'); i4.type = 'number'; i4.inputMode = 'numeric'; i4.min = '0'; i4.max = '720'; i4.id = 't-holdHours'; i4.value = Number.isInteger(settings.texts.holdHours) ? settings.texts.holdHours : 24;
+  const h4 = document.createElement('p'); h4.className = 'hint'; h4.textContent = 'الحجز الذي لم تؤكده خلال هذه المدة يتوقف عن حجز الغرفة، فلا يبقى حجز وهمي يمنع غيره.';
+  box.appendChild(l4); box.appendChild(i4); box.appendChild(h4);
   renderServices();
 }
 function renderServices() {
   const box = $('servicesForm'); box.textContent = '';
-  settings.services.forEach((s) => {
+  settings.services.forEach((s, i) => {
     const row = document.createElement('div'); row.className = 'service-row';
     const t = document.createElement('input'); t.type = 'text'; t.className = 's-title'; t.maxLength = 60; t.placeholder = 'العنوان (مع أيقونة إن أردت)'; t.value = s.title || '';
     const x = document.createElement('textarea'); x.className = 's-text'; x.maxLength = 200; x.placeholder = 'الوصف'; x.value = s.text || '';
     const del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'حذف الخدمة'; del.style.marginTop = '8px';
     del.addEventListener('click', () => { collectServices(); settings.services.splice([...box.children].indexOf(row), 1); renderServices(); });
+    row.appendChild(orderRow(i, settings.services.length, (v) => { collectServices(); reorder(settings.services, i, v); renderServices(); say('textsMsg', 'تم تغيير الترتيب. اضغط "حفظ النصوص والخدمات" لتثبيته.', true); }));
     row.appendChild(t); row.appendChild(x); row.appendChild(del); box.appendChild(row);
   });
 }
@@ -385,6 +415,12 @@ $('saveTexts').addEventListener('click', () => {
   const bt = $('t-bookedTemplate').value.trim();
   if (bt && !/^template_[A-Za-z0-9_]+$/.test(bt)) return say('textsMsg', 'معرّف قالب الاستلام لازم يبدأ بـ template_', false);
   texts.bookedTemplate = bt;
+  const wa = $('t-whatsapp').value.trim();
+  if (wa && !waNumber(wa)) return say('textsMsg', 'رقم واتساب غير صالح.', false);
+  texts.whatsapp = wa;
+  const hh = Number($('t-holdHours').value);
+  if (!Number.isInteger(hh) || hh < 0 || hh > 720) return say('textsMsg', 'مدة الحجز المؤقت من 0 إلى 720 ساعة.', false);
+  texts.holdHours = hh;
   collectServices();
   const services = settings.services.filter(s => s.title && s.text);
   if (!services.length) return say('textsMsg', 'أضف خدمة واحدة على الأقل.', false);
@@ -393,30 +429,245 @@ $('saveTexts').addEventListener('click', () => {
   renderServices();
 });
 
-/* ---------- الألوان ---------- */
-const COLOR_FIELDS = [['c1', 'اللون الأساسي (الداكن)'], ['c2', 'اللون الثاني (الأخضر البحري)'], ['c3', 'لون التمييز (الذهبي)'], ['cp', 'لون الأسعار']];
-function renderColors() {
-  const box = $('colorsForm'); box.textContent = '';
-  COLOR_FIELDS.forEach(([k, label]) => {
-    const w = document.createElement('div');
-    const l = document.createElement('label'); l.textContent = label;
-    const inp = document.createElement('input'); inp.type = 'color'; inp.id = 'c-' + k; inp.value = HEX.test(settings.colors[k]) ? settings.colors[k] : DEFAULTS.colors[k];
-    inp.addEventListener('input', paintPreview);
-    w.appendChild(l); w.appendChild(inp); box.appendChild(w);
+/* ---------- التصميم والإعدادات المحلية ---------- */
+const TPL_A = {
+  med: { name: 'متوسطي بالأقواس', pair: 0, shape: 'arch', colors: { c1: '#0c2f3a', c2: '#1b6a73', c3: '#bf9650', cp: '#a4631a' } },
+  royal: { name: 'ملكي كلاسيكي', pair: 1, shape: 'round', colors: { c1: '#1d2a44', c2: '#3c5280', c3: '#c9a24d', cp: '#8f5f0a' } },
+  modern: { name: 'عصري', pair: 2, shape: 'square', colors: { c1: '#1f2937', c2: '#0f766e', c3: '#e8a33d', cp: '#b45309' } },
+  warm: { name: 'دافئ', pair: 3, shape: 'arch', colors: { c1: '#4a2c1a', c2: '#8c5a3c', c3: '#d9a441', cp: '#8a4b14' } }
+};
+const FONT_NAMES = ['كوفي هندسي (ريم كوفي)', 'كلاسيكي (أميري)', 'عصري (القاهرة)', 'ناعم (المسيري)'];
+const SHAPE_NAMES = { arch: 'قوس', round: 'مستطيل بزوايا مدورة', square: 'مستطيل بزوايا حادة' };
+const SECTION_NAMES = { rooms: 'الغرف', services: 'الخدمات', booking: 'نموذج الحجز', lookup: 'استرجاع الإيصال' };
+const SECTION_KEYS = ['rooms', 'services', 'booking', 'lookup'];
+const COLOR_FIELDS = [['c1', 'اللون الأساسي (الداكن)'], ['c2', 'اللون الثاني'], ['c3', 'لون التمييز (الذهبي)'], ['cp', 'لون الأسعار']];
+const DEFAULT_PHONE_RE = '09[1-4]\\d{7}|\\+?2189[1-4]\\d{7}';
+let ds = { template: 'med', fontPair: 0, roomShape: 'arch', roomCols: 2, showWelcome: true, hide: {}, sectionOrder: SECTION_KEYS.slice() };
+
+function normDesign(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const tpl = TPL_A[d.template] ? d.template : 'med';
+  const order = Array.isArray(d.sectionOrder) ? d.sectionOrder.filter((k, i, a) => SECTION_KEYS.includes(k) && a.indexOf(k) === i) : [];
+  SECTION_KEYS.forEach(k => { if (!order.includes(k)) order.push(k); });
+  return {
+    template: tpl,
+    fontPair: Number.isInteger(d.fontPair) && d.fontPair >= 0 && d.fontPair < FONT_NAMES.length ? d.fontPair : TPL_A[tpl].pair,
+    roomShape: SHAPE_NAMES[d.roomShape] ? d.roomShape : TPL_A[tpl].shape,
+    roomCols: d.roomCols === 1 ? 1 : 2,
+    showWelcome: d.showWelcome !== false,
+    logoUrl: typeof d.logoUrl === 'string' ? d.logoUrl : '', heroUrl: typeof d.heroUrl === 'string' ? d.heroUrl : '',
+    hide: { services: !!(d.hide && d.hide.services), lookup: !!(d.hide && d.hide.lookup), curtain: !!(d.hide && d.hide.curtain) },
+    sectionOrder: order
+  };
+}
+function validPhoneRegex(re) {
+  if (typeof re !== 'string' || !re || re.length > 120) return false;
+  if (/\(\?[=!<]/.test(re) || /\\[1-9]/.test(re)) return false;
+  try { new RegExp('^(?:' + re + ')$'); return true; } catch (_) { return false; }
+}
+function phoneRe() { try { return new RegExp('^(?:' + (validPhoneRegex(settings.phoneRegex) ? settings.phoneRegex : DEFAULT_PHONE_RE) + ')$'); } catch (_) { return new RegExp('^(?:' + DEFAULT_PHONE_RE + ')$'); } }
+
+function renderDesign() {
+  ds = normDesign(settings.design);
+  const box = $('designForm'); box.textContent = '';
+  const sect = (title) => { const h = document.createElement('h3'); h.textContent = title; h.style.cssText = 'color:#1a2a6c;margin:22px 0 6px;font-size:1.05rem'; box.appendChild(h); };
+  const lab = (t) => { const l = document.createElement('label'); l.textContent = t; box.appendChild(l); };
+  const mkSel = (id, opts, val) => { const s = document.createElement('select'); s.id = id; opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = String(v); o.textContent = t; if (String(v) === String(val)) o.selected = true; s.appendChild(o); }); box.appendChild(s); return s; };
+  const mkInp = (id, type, val, ph, max) => { const i = document.createElement('input'); i.id = id; i.type = type; i.value = val == null ? '' : val; if (ph) i.placeholder = ph; if (max) i.maxLength = max; box.appendChild(i); return i; };
+  const mkChk = (id, text, checked) => { const l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:400'; const c = document.createElement('input'); c.type = 'checkbox'; c.id = id; c.checked = checked; c.style.cssText = 'width:20px;height:20px'; l.appendChild(c); l.appendChild(document.createTextNode(text)); box.appendChild(l); return c; };
+
+  sect('1) القالب');
+  const tpls = document.createElement('div'); tpls.className = 'colors'; box.appendChild(tpls);
+  Object.keys(TPL_A).forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tplbtn' + (k === ds.template ? ' on' : ''); b.dataset.k = k;
+    const sw = document.createElement('div'); sw.style.cssText = 'height:30px;border-radius:8px;margin-bottom:6px;background:linear-gradient(90deg,' + TPL_A[k].colors.c1 + ' 0 40%,' + TPL_A[k].colors.c2 + ' 40% 70%,' + TPL_A[k].colors.c3 + ' 70%)';
+    b.appendChild(sw); b.appendChild(document.createTextNode(TPL_A[k].name));
+    b.addEventListener('click', () => {
+      ds.template = k; tpls.querySelectorAll('.tplbtn').forEach(x => x.classList.toggle('on', x.dataset.k === k));
+      COLOR_FIELDS.forEach(([c]) => { $('c-' + c).value = TPL_A[k].colors[c]; });
+      $('d-font').value = String(TPL_A[k].pair); $('d-shape').value = TPL_A[k].shape; paintPreview();
+      say('designMsg', 'تم اختيار القالب "' + TPL_A[k].name + '" وضُبطت ألوانه وخطه وشكل الغرف. اضغط "حفظ التصميم" لتثبيته.', true);
+    });
+    tpls.appendChild(b);
   });
+
+  sect('2) الألوان');
+  const cg = document.createElement('div'); cg.className = 'colors'; box.appendChild(cg);
+  COLOR_FIELDS.forEach(([k, label]) => {
+    const w = document.createElement('div'); const l = document.createElement('label'); l.textContent = label;
+    const inp = document.createElement('input'); inp.type = 'color'; inp.id = 'c-' + k; inp.value = HEX.test(settings.colors[k]) ? settings.colors[k] : TPL_A[ds.template].colors[k];
+    inp.addEventListener('input', paintPreview); w.appendChild(l); w.appendChild(inp); cg.appendChild(w);
+  });
+  const pv = document.createElement('div'); pv.id = 'colorPreview'; pv.className = 'preview'; pv.style.height = '60px'; box.appendChild(pv);
+  const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'gray'; rs.textContent = 'إرجاع ألوان القالب'; rs.style.marginTop = '8px';
+  rs.addEventListener('click', () => { COLOR_FIELDS.forEach(([c]) => { $('c-' + c).value = TPL_A[ds.template].colors[c]; }); paintPreview(); });
+  box.appendChild(rs);
+
+  sect('3) الخطوط وشكل الغرف');
+  lab('الخط'); mkSel('d-font', FONT_NAMES.map((n, i) => [i, n]), ds.fontPair);
+  lab('شكل صور الغرف'); mkSel('d-shape', Object.keys(SHAPE_NAMES).map(k => [k, SHAPE_NAMES[k]]), ds.roomShape);
+  lab('عدد الغرف في الصف (على الجوال)'); mkSel('d-cols', [[1, 'غرفة واحدة'], [2, 'غرفتان']], ds.roomCols);
+
+  sect('4) هوية الفندق');
+  lab('رابط الشعار (اختياري، https)'); mkInp('d-logo', 'url', ds.logoUrl, 'https://...', 500);
+  lab('رابط صورة خلفية الأعلى (اختياري)'); mkInp('d-hero', 'url', ds.heroUrl, 'https://...', 500);
+  mkChk('d-welcome', 'إظهار شاشة الترحيب عند فتح الموقع', ds.showWelcome);
+
+  sect('5) إظهار وإخفاء الأقسام');
+  mkChk('d-hide-curtain', 'إخفاء زر وقائمة "عروض وخدمات الفندق"', ds.hide.curtain);
+  mkChk('d-hide-services', 'إخفاء قسم الخدمات', ds.hide.services);
+  mkChk('d-hide-lookup', 'إخفاء قسم استرجاع الإيصال', ds.hide.lookup);
+
+  sect('6) ترتيب الأقسام في الصفحة');
+  const ol = document.createElement('div'); ol.id = 'orderList'; box.appendChild(ol); renderOrderList();
+
+  sect('7) الإعدادات المحلية (للعمل في أي بلد)');
+  lab('رمز العملة'); mkInp('d-cur', 'text', settings.currency, 'د.ل', 8);
+  lab('مفتاح الدولة للواتساب (أرقام فقط)'); mkInp('d-dial', 'text', settings.dialCode, '218', 4);
+  lab('نمط رقم الهاتف المقبول (متقدم)'); mkInp('d-phre', 'text', settings.phoneRegex, '', 120);
+  const hp = document.createElement('p'); hp.className = 'hint'; hp.textContent = 'تعبير نمطي بسيط بدون ^ و$، ويقبل أكثر من شكل بالفاصل |. لو غيّرته بشكل خاطئ يُرفض الحجز، فاتركه إلا عند الحاجة.'; box.appendChild(hp);
+  lab('مثال يظهر داخل خانة الهاتف'); mkInp('d-phhint', 'text', settings.phoneHint, '09XXXXXXXX', 20);
   paintPreview();
 }
-function paintPreview() {
-  const c = (k) => $('c-' + k).value;
-  $('colorPreview').style.background = 'linear-gradient(135deg,' + c('c1') + ',' + c('c2') + ',' + c('c3') + ')';
+function paintPreview() { const c = (k) => $('c-' + k).value; $('colorPreview').style.background = 'linear-gradient(135deg,' + c('c1') + ',' + c('c2') + ',' + c('c3') + ')'; }
+function renderOrderList() {
+  const ol = $('orderList'); ol.textContent = '';
+  ds.sectionOrder.forEach((k, i) => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed #dde2ef';
+    const n = document.createElement('input'); n.type = 'number'; n.min = '1'; n.max = String(ds.sectionOrder.length); n.value = String(i + 1); n.style.width = '80px'; n.inputMode = 'numeric';
+    n.addEventListener('change', () => { reorder(ds.sectionOrder, i, n.value); renderOrderList(); say('designMsg', 'تم تغيير ترتيب الأقسام. اضغط "حفظ التصميم" لتثبيته.', true); });
+    const t = document.createElement('span'); t.textContent = SECTION_NAMES[k]; t.style.fontWeight = '700';
+    row.appendChild(n); row.appendChild(t); ol.appendChild(row);
+  });
 }
-$('saveDesign').addEventListener('click', () => {
+function reorder(arr, from, toNumber) { const n = arr.length; const to = Math.min(Math.max(parseInt(toNumber, 10) || 1, 1), n) - 1; const it = arr.splice(from, 1)[0]; arr.splice(to, 0, it); return arr; }
+
+$('saveDesign').addEventListener('click', async () => {
   const colors = {}; for (const [k] of COLOR_FIELDS) colors[k] = $('c-' + k).value;
-  settings.colors = colors; saveSection({ colors }, 'designMsg', 'saveDesign');
+  const logo = $('d-logo').value.trim(), hero = $('d-hero').value.trim();
+  if (logo && !URLRE.test(logo)) return say('designMsg', 'رابط الشعار لازم يبدأ بـ https.', false);
+  if (hero && !URLRE.test(hero)) return say('designMsg', 'رابط صورة الخلفية لازم يبدأ بـ https.', false);
+  const currency = $('d-cur').value.trim(); const dial = $('d-dial').value.trim(); const phre = $('d-phre').value.trim(); const hint = $('d-phhint').value.trim();
+  if (!currency || currency.length > 8 || (currency.includes('د.ل') && currency !== 'د.ل')) return say('designMsg', 'رمز العملة غير صالح.', false);
+  if (!/^\d{1,4}$/.test(dial)) return say('designMsg', 'مفتاح الدولة أرقام فقط، مثل 218.', false);
+  if (!validPhoneRegex(phre)) return say('designMsg', 'نمط الهاتف غير صالح.', false);
+  if (!hint || hint.length > 20) return say('designMsg', 'اكتب مثالاً لرقم الهاتف (حتى 20 حرفاً).', false);
+  const design = {
+    template: ds.template, fontPair: Number($('d-font').value), roomShape: $('d-shape').value, roomCols: Number($('d-cols').value),
+    showWelcome: $('d-welcome').checked, logoUrl: logo, heroUrl: hero,
+    hide: { curtain: $('d-hide-curtain').checked, services: $('d-hide-services').checked, lookup: $('d-hide-lookup').checked },
+    sectionOrder: ds.sectionOrder.slice()
+  };
+  const ok = await saveSection({ design, colors, currency, dialCode: dial, phoneRegex: phre, phoneHint: hint }, 'designMsg', 'saveDesign');
+  if (ok) { settings.design = design; settings.colors = colors; settings.currency = currency; settings.dialCode = dial; settings.phoneRegex = phre; settings.phoneHint = hint; setCurrency(currency); renderManual(); }
 });
-$('resetDesign').addEventListener('click', () => {
-  settings.colors = { ...DEFAULTS.colors }; renderColors();
-  saveSection({ colors: settings.colors }, 'designMsg', 'resetDesign');
+
+/* ---------- العملة ---------- */
+let CUR = 'د.ل', applied = 'د.ل', curObserver = null;
+function cu(t) { return CUR === 'د.ل' ? t : String(t).split('د.ل').join(CUR); }
+function currencyNode(n) {
+    const p = n.parentNode && n.parentNode.nodeName;
+    if (p === 'SCRIPT' || p === 'STYLE') return;
+    const v = n.nodeValue;
+    if (v && CUR !== 'د.ل' && v.includes('د.ل')) n.nodeValue = v.split('د.ل').join(CUR);
+}
+function currencyWalk(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(currencyNode);
+}
+function setCurrency(c) {
+    if (typeof c !== 'string' || !c.trim() || c.length > 8 || (c.includes('د.ل') && c !== 'د.ل')) return;
+    const prev = applied; CUR = c.trim();
+    if (CUR === prev) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(n => {
+        const par = n.parentNode && n.parentNode.nodeName; if (par === 'SCRIPT' || par === 'STYLE') return;
+        let v = n.nodeValue; if (!v) return; const orig = v;
+        if (prev !== 'د.ل' && v.includes(prev)) v = v.split(prev).join(CUR);
+        if (CUR !== 'د.ل' && v.includes('د.ل')) v = v.split('د.ل').join(CUR);
+        if (v !== orig) n.nodeValue = v;
+    });
+    applied = CUR;
+    if (CUR !== 'د.ل' && !curObserver) {
+        curObserver = new MutationObserver(ms => {
+            for (const m of ms) {
+                if (m.type === 'characterData') currencyNode(m.target);
+                else m.addedNodes.forEach(a => { if (a.nodeType === 3) currencyNode(a); else if (a.nodeType === 1) currencyWalk(a); });
+            }
+        });
+        curObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+}
+/* ---------- نسخ الإعدادات: تصدير واستيراد ---------- */
+let pendingImport = null;
+function exportSettings() {
+  const texts = { ...settings.texts }; delete texts.customerTemplate; delete texts.bookedTemplate;
+  const out = { format: 'hotel-site-settings', version: 1, texts, colors: settings.colors, rooms: settings.rooms.map(r => { const { isNew, ...rest } = r; return rest; }), services: settings.services, extras: settings.extras,
+    design: normDesign(settings.design), currency: settings.currency, dialCode: settings.dialCode, phoneRegex: settings.phoneRegex, phoneHint: settings.phoneHint };
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'hotel-settings-' + localDate(0) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+  say('importMsg', 'تم تصدير الإعدادات (بدون معرّفات قوالب EmailJS لأنها خاصة بحسابك).', true);
+}
+function sanitizeImport(o) {
+  if (!o || typeof o !== 'object' || o.format !== 'hotel-site-settings') return { error: 'هذا ليس ملف إعدادات صالحاً.' };
+  const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
+  const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  const ot = o.texts || {}, texts = {};
+  TEXT_FIELDS.forEach(([k, , max]) => { texts[k] = str(ot[k], max) || settings.texts[k] || DEFAULTS.texts[k]; });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texts.email)) texts.email = settings.texts.email || DEFAULTS.texts.email;
+  texts.whatsapp = str(ot.whatsapp, 25); texts.holdHours = isInt(ot.holdHours, 0, 720) ? ot.holdHours : 24;
+  const colors = {}; ['c1', 'c2', 'c3', 'cp'].forEach(k => { colors[k] = HEX.test((o.colors || {})[k]) ? o.colors[k] : DEFAULTS.colors[k]; });
+  if (!Array.isArray(o.rooms) || !o.rooms.length) return { error: 'الملف لا يحتوي غرفاً.' };
+  const seen = new Set(), rooms = [];
+  for (const r of o.rooms.slice(0, 12)) {
+    const key = str(r && r.key, 60);
+    if (key.length < 2 || ROOM_NAME_BAD.test(key) || key.startsWith('__') || seen.has(key)) return { error: 'اسم غرفة غير صالح أو مكرر: ' + (key || '(فارغ)') };
+    seen.add(key);
+    if (!isInt(r.price, 1, 100000) || !isInt(r.inventory, 1, 100) || !isInt(r.maxGuests, 1, 10)) return { error: 'سعر أو عدد غير صالح في الغرفة: ' + key };
+    const image = str(r.image, 500); if (image && !URLRE.test(image)) return { error: 'رابط صورة غير صالح في الغرفة: ' + key };
+    const features = (Array.isArray(r.features) ? r.features : []).map(f => str(f, 80)).filter(Boolean).slice(0, 12);
+    rooms.push({ key, price: r.price, inventory: r.inventory, maxGuests: r.maxGuests, image, features });
+  }
+  const services = (Array.isArray(o.services) ? o.services : []).slice(0, 16).map(x => ({ title: str(x && x.title, 60), text: str(x && x.text, 200) })).filter(x => x.title && x.text);
+  const ids = new Set(), extras = [];
+  for (const x of (Array.isArray(o.extras) ? o.extras : []).slice(0, 8)) {
+    if (!x || !/^e[1-8]$/.test(x.id) || ids.has(x.id)) continue; ids.add(x.id);
+    const name = str(x.name, 30); if (name.length < 2 || !isInt(x.price, 1, 100000) || !['night', 'once', 'choice'].includes(x.per)) continue;
+    extras.push({ id: x.id, name, price: x.price, per: x.per, active: x.active !== false });
+  }
+  const d = normDesign(o.design);
+  if (d.logoUrl && !URLRE.test(d.logoUrl)) d.logoUrl = ''; if (d.heroUrl && !URLRE.test(d.heroUrl)) d.heroUrl = '';
+  let currency = str(o.currency, 8); if (!currency || (currency.includes('د.ل') && currency !== 'د.ل')) currency = 'د.ل';
+  const dialCode = /^\d{1,4}$/.test(String(o.dialCode)) ? String(o.dialCode) : '218';
+  const phoneRegex = validPhoneRegex(o.phoneRegex) ? o.phoneRegex : DEFAULT_PHONE_RE;
+  const phoneHint = str(o.phoneHint, 20) || '09XXXXXXXX';
+  return { clean: { texts, colors, rooms, services: services.length ? services : DEFAULTS.services, extras, design: d, currency, dialCode, phoneRegex, phoneHint } };
+}
+$('exportSettings').addEventListener('click', exportSettings);
+$('importFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; pendingImport = null; $('importApply').classList.add('hidden'); if (!f) return;
+  if (f.size > 300000) { say('importMsg', 'الملف كبير جداً.', false); return; }
+  let obj; try { obj = JSON.parse(await f.text()); } catch (_) { say('importMsg', 'الملف غير صالح (ليس JSON).', false); return; }
+  const r = sanitizeImport(obj); if (r.error) { say('importMsg', r.error, false); return; }
+  pendingImport = r.clean;
+  say('importMsg', 'الملف سليم: ' + r.clean.rooms.length + ' غرف، ' + r.clean.services.length + ' خدمات، ' + r.clean.extras.length + ' خدمات إضافية. الاستيراد يستبدل إعدادات الموقع الحالية (لا يمس الحجوزات).', true);
+  $('importApply').classList.remove('hidden');
+});
+$('importApply').addEventListener('click', async () => {
+  if (!pendingImport) return; const c = pendingImport; const btn = $('importApply'); btn.disabled = true;
+  const texts = { ...c.texts, customerTemplate: settings.texts.customerTemplate || '', bookedTemplate: settings.texts.bookedTemplate || '' };
+  const full = { texts, colors: c.colors, rooms: c.rooms, roomsMap: roomsMapOf(c.rooms), services: c.services, extras: c.extras, extrasMap: extrasMapOf(c.extras),
+    design: c.design, currency: c.currency, dialCode: c.dialCode, phoneRegex: c.phoneRegex, phoneHint: c.phoneHint };
+  try {
+    await withTimeout(setDoc(doc(db, 'settings', 'site'), full));
+    pendingImport = null; btn.classList.add('hidden'); $('importFile').value = '';
+    await loadSettings(); renderAll(); setCurrency(settings.currency);
+    say('importMsg', 'تم استيراد الإعدادات وتطبيقها على الموقع.', true);
+  } catch (err) { say('importMsg', 'تعذر الاستيراد: ' + errText(err), false); }
+  finally { btn.disabled = false; }
 });
 
 /* ---------- الإيصال والإشعارات ---------- */
@@ -425,10 +676,11 @@ function hotelInfo() { const t = settings.texts; return { name: t.hotelName || '
 function waNumber(phone) {
   let d = String(phone || '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
-  if (d.startsWith('0')) d = '218' + d.slice(1);
+  if (d.startsWith('0')) d = (settings.dialCode || '218') + d.slice(1);
   return /^\d{10,14}$/.test(d) ? d : '';
 }
-function confirmText(b) {
+function confirmText(b) { return cu(confirmTextRaw(b)); }
+function confirmTextRaw(b) {
   const h = hotelInfo();
   return 'السلام عليكم ' + b.name + '،\nتم تأكيد حجزك في ' + h.name + ' ✅\n\n' +
     'رقم الحجز: ' + b.id + '\nنوع الغرفة: ' + b.roomType + '\nتاريخ الوصول: ' + b.checkin + '\nتاريخ المغادرة: ' + b.checkout +
@@ -446,7 +698,7 @@ function printReceipt(b) {
   const rows = [['رقم الحجز', b.id], ['اسم النزيل', b.name], ['البريد الإلكتروني', b.email], ['رقم الهاتف', b.phone], ['نوع الغرفة', b.roomType],
     ['عدد الضيوف', b.guests], ['تاريخ الوصول', b.checkin], ['تاريخ المغادرة', b.checkout], ['عدد الليالي', b.nights], ...(b.extrasText ? [['الخدمات الإضافية', b.extrasText]] : []),
     ['سعر الليلة', b.pricePerNight + ' د.ل'], ['الإجمالي', b.total + ' د.ل'], ['حالة الحجز', 'مؤكد']];
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال تأكيد حجز - ' + escapeHtml(h.name) + '</title><style>' +
+  w.document.write(cu('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال تأكيد حجز - ' + escapeHtml(h.name) + '</title><style>' +
     '*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#26324d;margin:0;padding:28px;background:#fff}' +
     '.receipt{max-width:720px;margin:auto;border:2px solid #354b78;border-radius:16px;padding:28px}' +
     'header{text-align:center;padding:18px;background:linear-gradient(120deg,#1a2a6c,#8f3439);color:#fff;border-radius:10px;margin-bottom:22px}' +
@@ -458,7 +710,7 @@ function printReceipt(b) {
     '</style></head><body><main class="receipt"><header><h1>' + escapeHtml(h.name) + '</h1><p class="sub">إيصال تأكيد حجز</p></header><div class="tag">✔ تم تأكيد الحجز</div><table>' +
     rows.map(([k, v]) => '<tr><td>' + escapeHtml(k) + '</td><td class="' + (k === 'الإجمالي' ? 'total' : '') + '">' + escapeHtml(v) + '</td></tr>').join('') +
     '</table><p class="foot">' + escapeHtml('هاتف: ' + h.phone + ' | البريد: ' + h.email) + '<br>تم تأكيد هذا الحجز من إدارة الفندق. نتشرف باستقبالكم.</p>' +
-    '<div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>');
+    '<div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>'));
   w.document.close(); w.focus();
 }
 async function sendConfirmEmail(b) {
@@ -472,7 +724,7 @@ async function sendConfirmEmail(b) {
     await emailjs.send(EMAILJS_SERVICE_ID, tid, {
       to_email: b.email, customer_name: b.name, hotel_name: h.name, hotel_phone: h.phone, hotel_email: h.email,
       booking_id: b.id, receipt_link: new URL('receipt.html?id=' + b.id, location.href).href, room_type: b.roomType, guests: String(b.guests), check_in: b.checkin, check_out: b.checkout,
-      nights: String(b.nights), extras_text: b.extrasText || 'لا يوجد', price_per_night: b.pricePerNight + ' د.ل', total_price: b.total + ' د.ل'
+      nights: String(b.nights), extras_text: cu(b.extrasText || 'لا يوجد'), price_per_night: cu(b.pricePerNight + ' د.ل'), total_price: cu(b.total + ' د.ل')
     });
     return { ok: true };
   } catch (e) { return { ok: false, reason: String((e && (e.text || e.message)) || 'unknown') }; }
@@ -483,6 +735,18 @@ async function afterConfirm(b) {
   say('bkMsg', r.ok
     ? 'تم تأكيد الحجز وأُرسل بريد التأكيد إلى ' + b.email + '. تقدر تطبع الإيصال أو ترسل واتساب من نفس الصف.'
     : 'تم تأكيد الحجز. لم يُرسل البريد: ' + r.reason + ' تقدر ترسل واتساب أو تطبع الإيصال من نفس الصف.', r.ok);
+}
+
+/* ---------- مدة الحجز المؤقت وفحص البيانات ---------- */
+function holdMs() { const h = settings.texts.holdHours; return (Number.isInteger(h) ? h : 24) * 3600000; }
+function isStale(b) { const ms = holdMs(); if (!(ms > 0) || b.status !== 'pending' || !b.createdAt) return false; const t = Date.parse(b.createdAt); return Number.isFinite(t) && Date.now() - t > ms; }
+function holdsRoom(x) { return x.status !== 'cancelled' && !isStale(x); }
+function suspiciousPhone(p) { const d = String(p || '').replace(/\D/g, ''); const sub = d.slice(-7); if (sub.length < 7) return false; return /^(\d)\1{6}$/.test(sub) || '01234567890'.includes(sub) || '09876543210'.includes(sub); }
+const BAD_MAIL = ['mailinator.com', 'tempmail.com', 'temp-mail.org', '10minutemail.com', 'guerrillamail.com', 'yopmail.com', 'trashmail.com', 'sharklasers.com', 'getnada.com', 'dispostable.com', 'fakeinbox.com', 'maildrop.cc', 'throwawaymail.com', 'example.com', 'test.com', 'fake.com', 'gmial.com', 'gmai.com', 'gmil.com', 'gamil.com', 'hotmial.com', 'yaho.com'];
+function suspiciousEmail(e) {
+  const parts = String(e || '').toLowerCase().split('@'); const local = parts[0], domain = parts[1] || '';
+  if (!domain) return false;
+  return BAD_MAIL.includes(domain) || /^(.)\1{3,}$/.test(local) || ['test', 'tests', 'fake', 'abc', 'abcd', 'asd', 'asdf', 'qwerty', 'example', 'none', 'xxx'].includes(local);
 }
 
 /* ---------- الحجوزات ---------- */
@@ -501,7 +765,7 @@ async function loadBookings() {
 }
 function roomFree(b) {
   const room = settings.rooms.find(r => r.key === b.roomType); const cap = room ? room.inventory : 1;
-  const n = bookings.filter(x => x.id !== b.id && x.roomType === b.roomType && x.status !== 'cancelled' && b.checkin < x.checkout && b.checkout > x.checkin).length;
+  const n = bookings.filter(x => x.id !== b.id && x.roomType === b.roomType && holdsRoom(x) && b.checkin < x.checkout && b.checkout > x.checkin).length;
   return n < cap;
 }
 async function setStatus(b, next) {
@@ -528,9 +792,9 @@ function renderBookings() {
   if (!bookings.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 9; td.textContent = 'لا توجد حجوزات حالياً.'; tr.appendChild(td); body.appendChild(tr); return; }
   bookings.forEach((b) => {
     const tr = document.createElement('tr');
-    [b.name, b.phone, b.roomType + (b.extrasText ? ' + ' + b.extrasText : ''), b.checkin, b.checkout, b.guests, (b.total != null ? b.total + ' د.ل' : '')].forEach(v => { const td = document.createElement('td'); td.textContent = v == null ? '' : String(v); tr.appendChild(td); });
+    [b.name + (suspiciousPhone(b.phone) || suspiciousEmail(b.email) ? ' ⚠️' : ''), b.phone, b.roomType + (b.extrasText ? ' + ' + b.extrasText : ''), b.checkin, b.checkout, b.guests, (b.total != null ? b.total + ' د.ل' : '')].forEach(v => { const td = document.createElement('td'); td.textContent = v == null ? '' : String(v); tr.appendChild(td); });
     const st = document.createElement('td'); const bd = document.createElement('span');
-    const kind = b.status === 'confirmed' ? ['confirmed', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'ملغي'] : ['pending', 'بانتظار التأكيد'];
+    const kind = b.status === 'confirmed' ? ['confirmed', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'ملغي'] : isStale(b) ? ['stale', 'انتهت مهلة التأكيد'] : ['pending', 'بانتظار التأكيد'];
     bd.className = 'badge ' + kind[0]; bd.textContent = kind[1]; st.appendChild(bd); tr.appendChild(st);
     const ac = document.createElement('td');
     if (b.status === 'pending') {
@@ -565,7 +829,7 @@ function renderAvailability() {
   const from = $('avFrom').value, to = $('avTo').value, box = $('avResult'); box.textContent = '';
   if (!from || !to || to <= from) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'اختر تاريخ وصول ومغادرة (المغادرة بعد الوصول).'; box.appendChild(p); return; }
   settings.rooms.forEach(r => {
-    const used = bookings.filter(x => x.roomType === r.key && x.status !== 'cancelled' && from < x.checkout && to > x.checkin).length;
+    const used = bookings.filter(x => x.roomType === r.key && holdsRoom(x) && from < x.checkout && to > x.checkin).length;
     const free = Math.max(0, r.inventory - used);
     const row = document.createElement('div'); row.className = 'av-row';
     const n = document.createElement('span'); n.textContent = r.key;
@@ -596,6 +860,7 @@ function renderExtras() {
     lab.appendChild(ac); lab.appendChild(document.createTextNode('مفعّلة (تظهر للزبائن)'));
     const del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'حذف الخدمة'; del.style.marginTop = '8px';
     del.addEventListener('click', () => { settings.extras = collectExtras(false).extras; settings.extras.splice(i, 1); renderExtras(); say('extrasMsg', 'تم الحذف من القائمة. اضغط "حفظ الخدمات" لتثبيته.', true); });
+    row.appendChild(orderRow(i, settings.extras.length, (v) => { settings.extras = collectExtras(false).extras; reorder(settings.extras, i, v); renderExtras(); say('extrasMsg', 'تم تغيير الترتيب. اضغط "حفظ الخدمات" لتثبيته.', true); }));
     row.appendChild(n); row.appendChild(grid); row.appendChild(lab); row.appendChild(del); box.appendChild(row);
   });
 }
@@ -649,7 +914,7 @@ function renderManual() {
   const add = (labelTxt, el) => { const l = document.createElement('label'); l.textContent = labelTxt; f.appendChild(l); f.appendChild(el); return el; };
   const inp = (type, id, ph) => { const i = document.createElement('input'); i.type = type; i.id = id; if (ph) i.placeholder = ph; return i; };
   add('اسم الزبون', inp('text', 'm-name')).maxLength = 80;
-  add('رقم الهاتف', inp('tel', 'm-phone', '09XXXXXXXX'));
+  add('رقم الهاتف', inp('tel', 'm-phone', settings.phoneHint || '09XXXXXXXX'));
   add('البريد الإلكتروني (اختياري)', inp('email', 'm-email')).maxLength = 100;
   const room = document.createElement('select'); room.id = 'm-room';
   settings.rooms.forEach(r => { const o = document.createElement('option'); o.value = r.key; o.textContent = r.key + ' - ' + r.price + ' د.ل'; room.appendChild(o); });
@@ -692,7 +957,7 @@ async function saveManual() {
   const ci = $('m-in').value, co = $('m-out').value, guests = $('m-guests').value;
   const c = manualCalc(); const btn = $('m-save');
   if (!name) return say('manualMsg', 'اكتب اسم الزبون.', false);
-  if (!/^(09[1-4][0-9]{7}|\+?2189[1-4][0-9]{7})$/.test(phone)) return say('manualMsg', 'رقم الهاتف لازم يكون ليبياً صحيحاً مثل 0923884325.', false);
+  if (!phoneRe().test(phone)) return say('manualMsg', 'رقم الهاتف غير صالح، مثل ' + (settings.phoneHint || '09XXXXXXXX') + '.', false);
   if (email && !/^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(email)) return say('manualMsg', 'البريد غير صالح.', false);
   if (!ci || !co || co <= ci || !c.nights) return say('manualMsg', 'اختر تاريخ وصول ومغادرة صحيحين.', false);
   if (ci < localDate(-1)) return say('manualMsg', 'تاريخ الوصول في الماضي.', false);
@@ -700,12 +965,12 @@ async function saveManual() {
   btn.disabled = true; say('manualMsg', '');
   try {
     if (!bookingsLoaded) await loadBookings();
-    const used = bookings.filter(x => x.roomType === c.room.key && x.status !== 'cancelled' && ci < x.checkout && co > x.checkin).length;
+    const used = bookings.filter(x => x.roomType === c.room.key && holdsRoom(x) && ci < x.checkout && co > x.checkin).length;
     if (used >= c.room.inventory) { say('manualMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ.', false); btn.disabled = false; return; }
     const payload = { name, email, phone, roomType: c.room.key, guests: String(guests), checkin: ci, checkout: co, nights: c.nights, pricePerNight: c.room.price,
       total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, extrasNights: c.nightIds, createdAt: new Date().toISOString(), status: 'pending' };
     const ref = await withTimeout(addDoc(collection(db, 'bookings'), payload));
-    await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: 'pending' }));
+    await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: 'pending', createdAt: payload.createdAt }));
     const b = { id: ref.id, ...payload };
     if ($('m-confirm').checked) {
       await withTimeout(updateDoc(doc(db, 'bookings', ref.id), { status: 'confirmed' }));
@@ -735,7 +1000,7 @@ function exportCsv() {
 }
 $('exportBk').addEventListener('click', exportCsv);
 
-function renderAll() { renderRooms(); renderExtras(); renderManual(); renderTexts(); renderColors(); }
+function renderAll() { renderRooms(); renderExtras(); renderManual(); renderTexts(); renderDesign(); }
 </script>
 </body>
 </html>
