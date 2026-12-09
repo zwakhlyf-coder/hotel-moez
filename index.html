@@ -146,8 +146,22 @@
 
         @media (max-width: 768px) { .header-inner { flex-direction: column; align-items: flex-start; } .info-curtain-wrap.open { max-height: 900px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-    
-</style>
+
+        /* القوالب والأشكال */
+        html[data-theme="royal"] { --c1:#1d2a44; --c2:#3c5280; --c3:#c9a24d; --cp:#8f5f0a; --bg:#f6f5f2; --ink:#1a1d29; --muted:#5b6070; --line:#dfe1e6; }
+        html[data-theme="modern"] { --c1:#1f2937; --c2:#0f766e; --c3:#e8a33d; --cp:#b45309; --bg:#f8fafc; --ink:#0f172a; --muted:#5a6678; --line:#e2e8f0; }
+        html[data-theme="warm"] { --c1:#4a2c1a; --c2:#8c5a3c; --c3:#d9a441; --cp:#8a4b14; --bg:#f6f1ea; --ink:#2a1d14; --muted:#6b5a4c; --line:#e6dccf; }
+        html[data-pattern="off"] { --star: none; }
+        html[data-shape="arch"] .room-card { border-radius: 50% 50% 14px 14px / 36% 36% 14px 14px; }
+        html[data-shape="round"] .room-card { border-radius: 18px; }
+        html[data-shape="square"] .room-card { border-radius: 4px; }
+        html[data-shape="arch"] .welcome-message { padding: 76px 24px 36px; border-radius: 50% 50% 18px 18px / 52% 52% 18px 18px; }
+        @media (max-width: 719px) { html[data-cols="1"] .rooms-grid { grid-template-columns: 1fr; } html[data-cols="1"] .room-card { height: 210px; } }
+        .hotel-logo { display: block; max-height: 56px; max-width: 170px; object-fit: contain; margin-bottom: 8px; }
+        .hotel-logo[hidden] { display: none; }
+        .welcome-logo { margin: 0 auto 14px; max-height: 78px; }
+        header.has-hero { background-image: linear-gradient(rgba(8,28,35,.7), rgba(8,28,35,.84)), var(--hero); background-size: cover; background-position: center; }
+    </style>
 </head>
 <body class="welcome-locked">
 <div id="welcomeScreen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
@@ -437,20 +451,6 @@
             .actions{text-align:center;margin-top:20px}.actions button{padding:10px 24px;border:0;border-radius:8px;background:#0c2f3a;color:#fff;font-size:16px;cursor:pointer}
             @media print{body{padding:0}.receipt{border:1px solid #999;max-width:none}.actions{display:none}}
 
-        /* القوالب والأشكال */
-        html[data-theme="royal"] { --c1:#1d2a44; --c2:#3c5280; --c3:#c9a24d; --cp:#8f5f0a; --bg:#f6f5f2; --ink:#1a1d29; --muted:#5b6070; --line:#dfe1e6; }
-        html[data-theme="modern"] { --c1:#1f2937; --c2:#0f766e; --c3:#e8a33d; --cp:#b45309; --bg:#f8fafc; --ink:#0f172a; --muted:#5a6678; --line:#e2e8f0; }
-        html[data-theme="warm"] { --c1:#4a2c1a; --c2:#8c5a3c; --c3:#d9a441; --cp:#8a4b14; --bg:#f6f1ea; --ink:#2a1d14; --muted:#6b5a4c; --line:#e6dccf; }
-        html[data-pattern="off"] { --star: none; }
-        html[data-shape="arch"] .room-card { border-radius: 50% 50% 14px 14px / 36% 36% 14px 14px; }
-        html[data-shape="round"] .room-card { border-radius: 18px; }
-        html[data-shape="square"] .room-card { border-radius: 4px; }
-        html[data-shape="arch"] .welcome-message { padding: 76px 24px 36px; border-radius: 50% 50% 18px 18px / 52% 52% 18px 18px; }
-        @media (max-width: 719px) { html[data-cols="1"] .rooms-grid { grid-template-columns: 1fr; } html[data-cols="1"] .room-card { height: 210px; } }
-        .hotel-logo { display: block; max-height: 56px; max-width: 170px; object-fit: contain; margin-bottom: 8px; }
-        .hotel-logo[hidden] { display: none; }
-        .welcome-logo { margin: 0 auto 14px; max-height: 78px; }
-        header.has-hero { background-image: linear-gradient(rgba(8,28,35,.7), rgba(8,28,35,.84)), var(--hero); background-size: cover; background-position: center; }
     </style></head><body><main class="receipt"><header><h1>Hotel Moez</h1><p class="sub">إيصال طلب حجز إقامة</p></header><div class="tag">إيصال حجز</div><table>${rows.map(([k,v])=>`<tr><td>${escapeHtml(k)}</td><td class="${k==='الإجمالي'?'total':''}">${escapeHtml(v)}</td></tr>`).join('')}</table><p class="foot">هاتف: 0923884325 | البريد: zwakhlyf@gmail.com<br>هذا الإيصال يثبت تسجيل طلب الحجز ولا يُعد تأكيداً نهائياً إلا بعد اعتماد إدارة الفندق.</p><div class="actions"><button onclick="window.print()">طباعة الإيصال</button></div></main></body></html>`));
         receiptWindow.document.close();
         receiptWindow.focus();
