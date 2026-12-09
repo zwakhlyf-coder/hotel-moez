@@ -43,6 +43,44 @@ const app = initializeApp({
 const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
 const box = document.getElementById('box');
 const withTimeout = (p, ms = 20000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+
+let CUR = 'د.ل', applied = 'د.ل', curObserver = null;
+function currencyNode(n) {
+    const p = n.parentNode && n.parentNode.nodeName;
+    if (p === 'SCRIPT' || p === 'STYLE') return;
+    const v = n.nodeValue;
+    if (v && CUR !== 'د.ل' && v.includes('د.ل')) n.nodeValue = v.split('د.ل').join(CUR);
+}
+function currencyWalk(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(currencyNode);
+}
+function setCurrency(c) {
+    if (typeof c !== 'string' || !c.trim() || c.length > 8 || (c.includes('د.ل') && c !== 'د.ل')) return;
+    const prev = applied; CUR = c.trim();
+    if (CUR === prev) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(n => {
+        const par = n.parentNode && n.parentNode.nodeName; if (par === 'SCRIPT' || par === 'STYLE') return;
+        let v = n.nodeValue; if (!v) return; const orig = v;
+        if (prev !== 'د.ل' && v.includes(prev)) v = v.split(prev).join(CUR);
+        if (CUR !== 'د.ل' && v.includes('د.ل')) v = v.split('د.ل').join(CUR);
+        if (v !== orig) n.nodeValue = v;
+    });
+    applied = CUR;
+    if (CUR !== 'د.ل' && !curObserver) {
+        curObserver = new MutationObserver(ms => {
+            for (const m of ms) {
+                if (m.type === 'characterData') currencyNode(m.target);
+                else m.addedNodes.forEach(a => { if (a.nodeType === 3) currencyNode(a); else if (a.nodeType === 1) currencyWalk(a); });
+            }
+        });
+        curObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+}
+try { const c = JSON.parse(localStorage.getItem('hm_design') || 'null'); if (c && c.currency) setCurrency(c.currency); } catch (_) {}
 const id = (new URLSearchParams(location.search).get('id') || '').trim();
 
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -69,7 +107,7 @@ async function main() {
     if (!snap.exists()) return showLookup('لم نجد حجزاً بهذا الرقم. تأكد من الرقم وحاول مرة ثانية.');
     b = snap.data();
   } catch (e) { return showLookup('تعذر تحميل الإيصال الآن. تأكد من الاتصال وحاول مرة ثانية.'); }
-  try { const s = await withTimeout(getDoc(doc(db, 'settings', 'site')), 8000); if (s.exists()) site = (s.data().texts) || {}; } catch (_) {}
+  try { const s = await withTimeout(getDoc(doc(db, 'settings', 'site')), 8000); if (s.exists()) { site = (s.data().texts) || {}; setCurrency(s.data().currency); } } catch (_) {}
   const hotel = site.hotelName || 'Hotel Moez', phone = site.phone || '0923884325', mail = site.email || '';
   document.title = 'إيصال حجز - ' + hotel;
   const st = b.status === 'confirmed' ? ['confirmed', '✔ تم تأكيد الحجز', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'هذا الحجز ملغي', 'ملغي'] : ['pending', 'طلبك مسجّل وبانتظار تأكيد إدارة الفندق', 'بانتظار تأكيد إدارة الفندق'];
