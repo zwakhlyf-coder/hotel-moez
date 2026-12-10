@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hotel Moez - موقع حجز فندقي</title>
+    <meta name="description" content="احجز غرفتك في Hotel Moez بسهولة: أسعار واضحة، وتأكيد سريع عبر واتساب.">
+    <meta name="theme-color" content="#0c2f3a">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_AR">
+    <meta property="og:title" content="Hotel Moez - احجز غرفتك">
+    <meta property="og:description" content="أسعار واضحة، وتأكيد سريع عبر واتساب.">
+    <meta property="og:image" content="https://zwakhlyf-coder.github.io/hotel-moez/og-image.png">
+    <meta property="og:url" content="https://zwakhlyf-coder.github.io/hotel-moez/">
+    <meta name="twitter:card" content="summary_large_image">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -161,6 +170,17 @@
         .hotel-logo[hidden] { display: none; }
         .welcome-logo { margin: 0 auto 14px; max-height: 78px; }
         header.has-hero { background-image: linear-gradient(rgba(8,28,35,.7), rgba(8,28,35,.84)), var(--hero); background-size: cover; background-position: center; }
+
+        /* الأزرار الثابتة وقسم الموقع */
+        .fabs { position: fixed; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 900; }
+        .fab { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 1.55rem; text-decoration: none; color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+        .fab.wa { background: #1f8a4c; }
+        .fab.tel { background: var(--c1); }
+        footer { padding-bottom: 72px; }
+        .hotel-location { margin: 30px 0; }
+        .loc-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+        .loc-card p { margin-bottom: 6px; }
+        .loc-card .mini-btn { margin: 8px 0 0; }
     </style>
 </head>
 <body class="welcome-locked">
@@ -251,6 +271,15 @@
         </div>
     </section>
 
+    <section class="hotel-location" id="sec-location" style="display:none">
+        <h2 class="section-title">الموقع والاتجاهات</h2>
+        <div class="loc-card">
+            <p id="locAddress"></p>
+            <p id="locTimes"></p>
+            <a id="locMap" class="mini-btn" target="_blank" rel="noopener" style="display:none">فتح في خرائط جوجل</a>
+        </div>
+    </section>
+
     <div id="sec-booking">
     <div id="lastBookings"></div>
     <section class="booking-form">
@@ -277,6 +306,11 @@
         <div id="lookupMsg"></div>
         <button type="button" class="submit-btn" id="lookupBtn">عرض الإيصال</button>
     </section>
+</div>
+
+<div class="fabs" id="fabs">
+    <a class="fab wa" id="fabWa" target="_blank" rel="noopener" aria-label="واتساب" style="display:none">💬</a>
+    <a class="fab tel" id="fabTel" aria-label="اتصال" style="display:none">📞</a>
 </div>
 
 <footer><div class="container"><p>© 2026 Hotel Moez اخليف جميع الحقوق محفوظة.</p><p id="footerContact">هاتف: 0923884325 | البريد الإلكتروني: zwakhlyf@gmail.com</p></div></footer>
@@ -846,6 +880,24 @@ function setPhone(re, hint) {
         if (typeof re === 'string' && re && re.length <= 120) { try { phonePattern = new RegExp('^(?:' + re + ')$'); } catch (_) {} }
         if (typeof hint === 'string' && hint.trim() && hint.length <= 20) $('phone').placeholder = hint.trim();
     }
+    function updateFabs() {
+        const n = waNumber(siteTexts.whatsapp || siteTexts.phone);
+        const wa = $('fabWa'), tel = $('fabTel');
+        if (n) { wa.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('السلام عليكم، أرغب بالاستفسار عن الحجز في ' + siteTexts.name); wa.style.display = ''; } else wa.style.display = 'none';
+        const d = String(siteTexts.phone || '').replace(/[^\d+]/g, '');
+        if (d) { tel.href = 'tel:' + d; tel.style.display = ''; } else tel.style.display = 'none';
+    }
+    function applyLocation(t) {
+        const addr = typeof t.address === 'string' ? t.address.trim() : '', url = typeof t.mapsUrl === 'string' && URLRE.test(t.mapsUrl.trim()) ? t.mapsUrl.trim() : '';
+        const tin = typeof t.checkInTime === 'string' ? t.checkInTime.trim() : '', tout = typeof t.checkOutTime === 'string' ? t.checkOutTime.trim() : '';
+        const sec = $('sec-location');
+        $('locAddress').textContent = addr ? '📍 ' + addr : ''; $('locAddress').style.display = addr ? '' : 'none';
+        const times = [tin ? 'الدخول: ' + tin : '', tout ? 'الخروج: ' + tout : ''].filter(Boolean).join('  |  ');
+        $('locTimes').textContent = times ? '🕒 ' + times : ''; $('locTimes').style.display = times ? '' : 'none';
+        const a = $('locMap'); if (url) { a.href = url; a.style.display = ''; } else a.style.display = 'none';
+        sec.dataset.has = (addr || url || times) ? '1' : '';
+        sec.style.display = sec.dataset.has ? '' : 'none';
+    }
     function applyFonts(i) {
         const f = FONT_PAIRS[i] || FONT_PAIRS[0];
         if (f.q && !document.getElementById('font-' + i)) {
@@ -877,13 +929,14 @@ function setPhone(re, hint) {
         $('lookupBox').style.display = hide.lookup ? 'none' : '';
         $('toggleCurtainBtn').style.display = hide.curtain ? 'none' : '';
         $('infoCurtain').style.display = hide.curtain ? 'none' : '';
-        const keys = ['rooms', 'services', 'booking', 'lookup'];
+        const keys = ['rooms', 'services', 'location', 'booking', 'lookup'];
         const order = Array.isArray(d.sectionOrder) ? d.sectionOrder.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
-        keys.forEach(k => { if (!order.includes(k)) order.push(k); });
-        const map = { rooms: $('sec-rooms'), services: $('sec-services'), booking: $('sec-booking'), lookup: $('lookupBox') };
+        keys.forEach(k => { if (!order.includes(k)) { if (k === 'location' && order.includes('services')) order.splice(order.indexOf('services') + 1, 0, k); else order.push(k); } });
+        const map = { rooms: $('sec-rooms'), services: $('sec-services'), location: $('sec-location'), booking: $('sec-booking'), lookup: $('lookupBox') };
         order.forEach(k => map[k].parentNode.appendChild(map[k]));
         if (d.showWelcome === false) { welcomeScreen.classList.add('hide'); welcomeScreen.setAttribute('aria-hidden', 'true'); unlockPageScroll(); }
     }
+    updateFabs();
     try {
         const cached = JSON.parse(localStorage.getItem('hm_design') || 'null');
         if (cached) { applyDesign(cached.design, cached.colors); setCurrency(cached.currency); setPhone(cached.phoneRegex, cached.phoneHint); }
@@ -904,6 +957,7 @@ function setPhone(re, hint) {
             if (typeof t.whatsapp === 'string' && t.whatsapp.trim()) siteTexts.whatsapp = t.whatsapp.trim();
             if (Number.isInteger(t.holdHours) && t.holdHours >= 0 && t.holdHours <= 720) holdHours = t.holdHours;
             if (typeof t.bookedTemplate === 'string' && /^template_[A-Za-z0-9_]+$/.test(t.bookedTemplate.trim())) bookedTemplateId = t.bookedTemplate.trim();
+            applyLocation(t); updateFabs();
             const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
             if (phone || mail) {
                 const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
