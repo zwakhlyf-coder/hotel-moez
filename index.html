@@ -181,6 +181,28 @@
         .loc-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
         .loc-card p { margin-bottom: 6px; }
         .loc-card .mini-btn { margin: 8px 0 0; }
+
+        /* البحث بالتاريخ، المعرض، الآراء، الأسئلة */
+        .search-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+        .search-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: end; }
+        .search-row label { font-size: .88rem; }
+        .search-btns .submit-btn { margin-top: 0; padding: 12px 8px; font-size: 1rem; }
+        .search-msg { font-weight: 600; margin-top: 2px; }
+        .search-msg.ok { color: #1f5a38; } .search-msg.no { color: #8a1f1f; }
+        #sClear { margin: 8px 0 0; }
+        .room-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 0 8px; margin-bottom: 8px; }
+        .gal-thumb { flex: 0 0 auto; width: 92px; height: 66px; object-fit: cover; border-radius: 8px; scroll-snap-align: start; cursor: pointer; border: 2px solid transparent; background: var(--line); }
+        .gal-thumb.on { border-color: var(--c3); }
+        .hotel-reviews, .hotel-faq { margin: 30px 0; }
+        .reviews-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .rev { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+        .rev .stars { color: var(--c3); letter-spacing: 2px; }
+        .rev p { margin: 6px 0; }
+        .rev b { color: var(--c1); }
+        .faq-item { border-bottom: 1px solid var(--line); padding: 4px 0; }
+        .faq-item summary { cursor: pointer; font-weight: 600; padding: 10px 0; color: var(--c1); }
+        .faq-item p { color: var(--muted); padding: 0 0 10px; }
+        @media (min-width: 720px) { .reviews-list { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
 <body class="welcome-locked">
@@ -248,6 +270,18 @@
 
     <section class="rooms-section" id="sec-rooms">
         <h2 class="section-title" id="roomsTitle">الغرف المتاحة</h2>
+        <div class="search-box" id="searchBox">
+            <div class="search-row">
+                <div><label for="sIn">الوصول</label><input type="date" id="sIn"></div>
+                <div><label for="sOut">المغادرة</label><input type="date" id="sOut"></div>
+            </div>
+            <div class="search-row">
+                <div><label for="sGuests">عدد الضيوف</label><select id="sGuests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+                <div class="search-btns"><button type="button" class="submit-btn" id="sBtn">ابحث عن غرفة</button></div>
+            </div>
+            <div id="sMsg" class="search-msg"></div>
+            <button type="button" class="mini-btn" id="sClear" hidden>مسح البحث وعرض كل الغرف</button>
+        </div>
         <p class="rooms-hint">اضغط على أي غرفة لعرض تفاصيلها وحجزها</p>
         <div class="rooms-grid">
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1631049307264-da0ec9d70304?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة فردية</h3><ul class="room-features"><li>سرير مفرد واحد</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li></ul><div class="room-price">250 د.ل / ليلة</div><button class="book-btn" data-room="غرفة فردية" data-price="25">احجز الآن</button></div></div>
@@ -278,6 +312,16 @@
             <p id="locTimes"></p>
             <a id="locMap" class="mini-btn" target="_blank" rel="noopener" style="display:none">فتح في خرائط جوجل</a>
         </div>
+    </section>
+
+    <section class="hotel-reviews" id="sec-reviews" style="display:none">
+        <h2 class="section-title">آراء ضيوفنا</h2>
+        <div id="reviewsList" class="reviews-list"></div>
+    </section>
+
+    <section class="hotel-faq" id="sec-faq" style="display:none">
+        <h2 class="section-title">أسئلة شائعة</h2>
+        <div id="faqList"></div>
     </section>
 
     <div id="sec-booking">
@@ -565,6 +609,7 @@
             event.stopPropagation();
             roomTypeInput.value = btn.dataset.room;
             syncGuestsOptions(roomTypeInput.value);
+            applySearchToForm();
             document.querySelectorAll('.room-card').forEach(c => c.classList.remove('selected-card'));
             btn.closest('.room-card').classList.add('selected-card');
             updateFilled(roomTypeInput);
@@ -898,6 +943,79 @@ function setPhone(re, hint) {
         sec.dataset.has = (addr || url || times) ? '1' : '';
         sec.style.display = sec.dataset.has ? '' : 'none';
     }
+    let searchState = null;
+    function applySearchToForm() {
+        if (!searchState) return;
+        checkinInput.value = searchState.ci; checkoutInput.value = searchState.co;
+        const g = Math.min(searchState.g, maxGuestsByRoom[roomTypeInput.value] || searchState.g);
+        guestsInput.value = String(g);
+        [checkinInput, checkoutInput, guestsInput].forEach(f => { f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); });
+    }
+    function clearSearch() {
+        searchState = null; $('sClear').hidden = true; $('sMsg').textContent = ''; $('sMsg').className = 'search-msg';
+        document.querySelectorAll('.room-card').forEach(c => { c.style.display = ''; const rc = c.querySelector('.rc-price'); if (rc && rc.dataset.orig) rc.textContent = rc.dataset.orig; });
+    }
+    async function runSearch() {
+        const ci = $('sIn').value, co = $('sOut').value, g = Number($('sGuests').value), msg = $('sMsg');
+        const fail = (t) => { msg.textContent = t; msg.className = 'search-msg no'; };
+        if (!ci || !co) return fail('اختر تاريخ الوصول والمغادرة.');
+        if (ci < today) return fail('تاريخ الوصول لا يمكن أن يكون في الماضي.');
+        if (co <= ci) return fail('تاريخ المغادرة لازم يكون بعد الوصول.');
+        const nights = nightsBetween(ci, co);
+        if (nights > 60) return fail('أقصى مدة 60 ليلة.');
+        const btn = $('sBtn'); btn.disabled = true; msg.textContent = 'جارٍ البحث...'; msg.className = 'search-msg';
+        try {
+            const snap = await withTimeout(getDocs(query(availabilityCol, where('checkout', '>', ci))), 15000);
+            const busy = snap.docs.map(d => d.data()).filter(b => b.status !== 'cancelled' && !isExpiredHold(b) && ci < b.checkout && co > b.checkin);
+            let shown = 0;
+            document.querySelectorAll('.room-card').forEach(card => {
+                const b = card.querySelector('.book-btn'); if (!b) return;
+                const key = b.dataset.room, used = busy.filter(x => x.roomType === key).length;
+                const ok = used < (roomInventory[key] || 1) && (maxGuestsByRoom[key] || 4) >= g;
+                card.style.display = ok ? '' : 'none';
+                const rc = card.querySelector('.rc-price');
+                if (rc) { if (!rc.dataset.orig) rc.dataset.orig = rc.textContent; rc.textContent = ok ? (roomPrices[key] * nights) + ' د.ل لـ ' + nights + (nights === 1 ? ' ليلة' : ' ليالي') : rc.dataset.orig; }
+                if (ok) shown++;
+            });
+            searchState = { ci, co, g, nights }; $('sClear').hidden = false;
+            msg.textContent = shown ? 'متاح ' + shown + ' من أنواع الغرف لهذه التواريخ. اختر غرفة واضغط "احجز الآن".' : 'لا توجد غرف متاحة في هذه التواريخ. جرّب تواريخ أخرى.';
+            msg.className = 'search-msg ' + (shown ? 'ok' : 'no');
+            if (shown) $('sBtn').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) { fail('تعذر البحث الآن. حاول مرة ثانية.'); }
+        finally { btn.disabled = false; }
+    }
+    $('sIn').min = today; $('sOut').min = today;
+    $('sIn').addEventListener('change', () => { if ($('sIn').value) { const d = new Date($('sIn').value + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); $('sOut').min = d.toISOString().slice(0, 10); if ($('sOut').value && $('sOut').value <= $('sIn').value) $('sOut').value = ''; } });
+    $('sBtn').addEventListener('click', runSearch);
+    $('sClear').addEventListener('click', clearSearch);
+    document.addEventListener('click', (e) => {
+        const t = e.target.closest && e.target.closest('.gal-thumb'); if (!t || !t.closest('#roomModal')) return;
+        const mi = document.getElementById('roomModalImage'); if (mi) mi.style.backgroundImage = 'url("' + t.dataset.full + '")';
+        t.parentNode.querySelectorAll('.gal-thumb').forEach(x => x.classList.toggle('on', x === t));
+    });
+    function renderReviews(list) {
+        const box = $('reviewsList'); box.textContent = '';
+        const items = (Array.isArray(list) ? list : []).filter(x => x && typeof x.name === 'string' && typeof x.text === 'string' && x.name.trim() && x.text.trim()).slice(0, 8);
+        items.forEach(x => {
+            const d = document.createElement('div'); d.className = 'rev';
+            const st = document.createElement('div'); st.className = 'stars'; const n = Number.isInteger(x.stars) && x.stars >= 1 && x.stars <= 5 ? x.stars : 5; st.textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
+            const p = document.createElement('p'); p.textContent = x.text.trim().slice(0, 200);
+            const b = document.createElement('b'); b.textContent = x.name.trim().slice(0, 40);
+            d.appendChild(st); d.appendChild(p); d.appendChild(b); box.appendChild(d);
+        });
+        $('sec-reviews').style.display = items.length ? '' : 'none';
+    }
+    function renderFaq(list) {
+        const box = $('faqList'); box.textContent = '';
+        const items = (Array.isArray(list) ? list : []).filter(x => x && typeof x.q === 'string' && typeof x.a === 'string' && x.q.trim() && x.a.trim()).slice(0, 10);
+        items.forEach(x => {
+            const d = document.createElement('details'); d.className = 'faq-item';
+            const s = document.createElement('summary'); s.textContent = x.q.trim().slice(0, 100);
+            const p = document.createElement('p'); p.textContent = x.a.trim().slice(0, 300);
+            d.appendChild(s); d.appendChild(p); box.appendChild(d);
+        });
+        $('sec-faq').style.display = items.length ? '' : 'none';
+    }
     function applyFonts(i) {
         const f = FONT_PAIRS[i] || FONT_PAIRS[0];
         if (f.q && !document.getElementById('font-' + i)) {
@@ -929,10 +1047,10 @@ function setPhone(re, hint) {
         $('lookupBox').style.display = hide.lookup ? 'none' : '';
         $('toggleCurtainBtn').style.display = hide.curtain ? 'none' : '';
         $('infoCurtain').style.display = hide.curtain ? 'none' : '';
-        const keys = ['rooms', 'services', 'location', 'booking', 'lookup'];
+        const keys = ['rooms', 'services', 'location', 'reviews', 'faq', 'booking', 'lookup'];
         const order = Array.isArray(d.sectionOrder) ? d.sectionOrder.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
-        keys.forEach(k => { if (!order.includes(k)) { if (k === 'location' && order.includes('services')) order.splice(order.indexOf('services') + 1, 0, k); else order.push(k); } });
-        const map = { rooms: $('sec-rooms'), services: $('sec-services'), location: $('sec-location'), booking: $('sec-booking'), lookup: $('lookupBox') };
+        keys.forEach(k => { if (order.includes(k)) return; if (!['location', 'reviews', 'faq'].includes(k)) { order.push(k); return; } const ai = order.indexOf(k === 'location' ? 'services' : 'booking'); if (ai < 0) order.push(k); else order.splice(k === 'location' ? ai + 1 : ai, 0, k); });
+        const map = { rooms: $('sec-rooms'), services: $('sec-services'), location: $('sec-location'), reviews: $('sec-reviews'), faq: $('sec-faq'), booking: $('sec-booking'), lookup: $('lookupBox') };
         order.forEach(k => map[k].parentNode.appendChild(map[k]));
         if (d.showWelcome === false) { welcomeScreen.classList.add('hide'); welcomeScreen.setAttribute('aria-hidden', 'true'); unlockPageScroll(); }
     }
@@ -957,7 +1075,7 @@ function setPhone(re, hint) {
             if (typeof t.whatsapp === 'string' && t.whatsapp.trim()) siteTexts.whatsapp = t.whatsapp.trim();
             if (Number.isInteger(t.holdHours) && t.holdHours >= 0 && t.holdHours <= 720) holdHours = t.holdHours;
             if (typeof t.bookedTemplate === 'string' && /^template_[A-Za-z0-9_]+$/.test(t.bookedTemplate.trim())) bookedTemplateId = t.bookedTemplate.trim();
-            applyLocation(t); updateFabs();
+            applyLocation(t); updateFabs(); renderReviews(st.reviews); renderFaq(st.faq);
             const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
             if (phone || mail) {
                 const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
@@ -987,7 +1105,16 @@ function setPhone(re, hint) {
                         (Array.isArray(r.features) ? r.features : []).slice(0, 12).forEach(f => { if (typeof f === 'string' && f.trim()) { const li = document.createElement('li'); li.textContent = f.trim(); ul.appendChild(li); } });
                         const pr = document.createElement('div'); pr.className = 'room-price'; pr.textContent = r.price + ' د.ل / ليلة';
                         const btn = document.createElement('button'); btn.className = 'book-btn'; btn.type = 'button'; btn.dataset.room = r.key; btn.textContent = 'احجز الآن';
-                        det.appendChild(h3); det.appendChild(ul); det.appendChild(pr); det.appendChild(btn);
+                        const thumbs = [];
+                        if (typeof r.image === 'string' && URLRE.test(r.image)) thumbs.push(r.image);
+                        (Array.isArray(r.gallery) ? r.gallery : []).forEach(u => { if (typeof u === 'string' && URLRE.test(u) && thumbs.length < 5) thumbs.push(u); });
+                        det.appendChild(h3);
+                        if (thumbs.length > 1) {
+                            const gal = document.createElement('div'); gal.className = 'room-gallery';
+                            thumbs.forEach((u, gi) => { const im = document.createElement('img'); im.className = 'gal-thumb' + (gi === 0 ? ' on' : ''); im.loading = 'lazy'; im.alt = ''; im.src = u; im.dataset.full = u; gal.appendChild(im); });
+                            det.appendChild(gal);
+                        }
+                        det.appendChild(ul); det.appendChild(pr); det.appendChild(btn);
                         card.appendChild(img); card.appendChild(det); grid.appendChild(card);
                         const opt = document.createElement('option'); opt.value = r.key; opt.textContent = r.key + ' - ' + r.price + ' د.ل'; roomTypeInput.appendChild(opt);
                     });
