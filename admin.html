@@ -64,7 +64,7 @@ button.warn{background:#b8741a}
 <body>
 <header>
   <h1>⚙️ لوحة إدارة Hotel Moez</h1>
-  <div><a class="sitelink" href="./" target="_blank" rel="noopener">عرض الموقع ↗</a> <button id="logoutBtn" class="gray hidden" type="button">خروج</button></div>
+  <div><a class="sitelink" href="./" target="_blank" rel="noopener">عرض الموقع ↗</a> <span id="roleBadge" class="sitelink"></span> <button id="logoutBtn" class="gray hidden" type="button">خروج</button></div>
 </header>
 <div class="wrap">
   <form id="loginCard" class="card">
@@ -84,6 +84,7 @@ button.warn{background:#b8741a}
       <button data-tab="calendar" type="button">📅 التقويم والإغلاق</button>
       <button data-tab="extras" type="button">➕ الخدمات الإضافية</button>
       <button data-tab="texts" type="button">📝 النصوص والمميزات</button>
+      <button data-tab="team" type="button">👥 الفريق</button>
       <button data-tab="design" type="button">🎨 التصميم والإعدادات</button>
     </div>
     <div id="globalMsg"></div>
@@ -164,6 +165,17 @@ button.warn{background:#b8741a}
       <button class="save" id="saveTexts" type="button">حفظ النصوص والخدمات</button>
     </section>
 
+    <section id="tab-team" class="card hidden">
+      <h2>فريق الاستقبال</h2>
+      <p class="hint">موظف الاستقبال يدخل لوحة الإدارة ويرى الحجوزات والتقويم، ويؤكد ويعدّل ويضيف حجوزات ويغلق تواريخ. ولا يقدر على الأسعار والغرف والتصميم والنصوص ولا على حذف الحجوزات.</p>
+      <label for="staffEmails">بريد موظفي الاستقبال (بريد في كل سطر، حتى 10)</label>
+      <textarea id="staffEmails" style="min-height:110px;direction:ltr;text-align:left" placeholder="staff@gmail.com"></textarea>
+      <div id="teamMsg"></div>
+      <button class="save" id="saveTeam" type="button">حفظ الفريق</button>
+      <h3 style="margin-top:18px;color:#1a2a6c">خطوات إضافة موظف</h3>
+      <p class="hint">1) في Firebase افتح Authentication ثم Users ثم Add user، وأنشئ حسابه بكلمة مرور.<br>2) اكتب بريده في الخانة أعلاه واضغط حفظ.<br>3) من Authentication ثم Settings ثم User actions عطّل خيار السماح بالتسجيل الذاتي، حتى لا ينشئ أحد حساباً بنفسه.</p>
+    </section>
+
     <section id="tab-design" class="card hidden">
       <h2>التصميم والإعدادات</h2>
       <div id="designForm"></div>
@@ -239,14 +251,14 @@ onAuthStateChanged(auth, async (user) => {
   $('loginCard').classList.toggle('hidden', !!user);
   $('app').classList.toggle('hidden', !user);
   $('logoutBtn').classList.toggle('hidden', !user);
-  if (user) { await loadSettings(); renderAll(); loadBookings(); loadBlocks(); }
+  if (user) { await detectRole(); await loadSettings(); renderAll(); applyRole(); loadBookings(); loadBlocks(); }
 });
 
 /* ---------- التبويبات ---------- */
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-  ['bookings', 'rooms', 'calendar', 'extras', 'texts', 'design'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['bookings', 'rooms', 'calendar', 'extras', 'texts', 'team', 'design'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
 });
 
 /* ---------- الإعدادات ---------- */
@@ -915,7 +927,7 @@ function renderBookings() {
         bookings = bookings.filter(x => x.id !== b.id); renderBookings();
       } catch (err) { say('bkMsg', 'تعذر الحذف: ' + errText(err), false); del.disabled = false; }
     });
-    ac.appendChild(del); tr.appendChild(ac); body.appendChild(tr);
+    if (role === 'owner') ac.appendChild(del); tr.appendChild(ac); body.appendChild(tr);
   });
 }
 function localDate(offsetDays) { const d = new Date(); d.setDate(d.getDate() + offsetDays); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -1093,6 +1105,37 @@ function exportCsv() {
   say('bkMsg', 'تم تجهيز ملف الحجوزات.', true);
 }
 $('exportBk').addEventListener('click', exportCsv);
+
+/* ---------- الصلاحيات: مالك واستقبال ---------- */
+let role = 'owner', staffList = [];
+const OWNER_ONLY_TABS = ['rooms', 'extras', 'texts', 'design', 'team'];
+async function detectRole() {
+  try {
+    const s = await withTimeout(getDoc(doc(db, 'config', 'staff')), 15000);
+    role = 'owner'; staffList = s.exists() && Array.isArray(s.data().receptionEmails) ? s.data().receptionEmails : [];
+  } catch (e) { role = e && e.code === 'permission-denied' ? 'reception' : 'owner'; staffList = []; }
+  applyRole();
+}
+function applyRole() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('hidden', role !== 'owner' && OWNER_ONLY_TABS.includes(b.dataset.tab)));
+  if (role !== 'owner') {
+    OWNER_ONLY_TABS.forEach(t => $('tab-' + t).classList.add('hidden'));
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'bookings'));
+    ['bookings', 'calendar'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== 'bookings'));
+  }
+  $('roleBadge').textContent = role === 'owner' ? '👑 مالك' : '👤 استقبال';
+  $('staffEmails').value = staffList.join('\n');
+}
+$('saveTeam').addEventListener('click', async () => {
+  const list = [...new Set($('staffEmails').value.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean))];
+  if (list.length > 10) return say('teamMsg', 'الحد الأقصى 10 موظفين.', false);
+  const bad = list.find(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) || x.length > 100);
+  if (bad) return say('teamMsg', 'بريد غير صالح: ' + bad, false);
+  const btn = $('saveTeam'); btn.disabled = true; say('teamMsg', '');
+  try { await withTimeout(setDoc(doc(db, 'config', 'staff'), { receptionEmails: list, updatedAt: new Date().toISOString() })); staffList = list; $('staffEmails').value = list.join('\n'); say('teamMsg', 'تم حفظ الفريق. يدخل الموظف من نفس رابط اللوحة ببريده وكلمة مروره.', true); }
+  catch (err) { say('teamMsg', 'تعذر الحفظ: ' + errText(err) + ' (تأكد من نشر القواعد الجديدة).', false); }
+  finally { btn.disabled = false; }
+});
 
 /* ---------- ملخص اليوم، البحث، وتنبيه الحجز الجديد ---------- */
 let lastSeen = '', newCount = 0, notes = {}, blocks = [], editing = null;
