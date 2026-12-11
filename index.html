@@ -203,6 +203,16 @@
         .faq-item summary { cursor: pointer; font-weight: 600; padding: 10px 0; color: var(--c1); }
         .faq-item p { color: var(--muted); padding: 0 0 10px; }
         @media (min-width: 720px) { .reviews-list { grid-template-columns: repeat(2, 1fr); } }
+
+        /* مكبّر البحث */
+        .search-toggle { position: absolute; top: 18px; left: 16px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--c3); background: rgba(255,255,255,.08); color: #fff; font-size: 1.25rem; cursor: pointer; z-index: 2; }
+        .search-toggle:hover { background: rgba(191,150,80,.22); }
+        .search-toggle.active::after { content: ""; position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--c3); }
+        .search-wrap { max-width: 1100px; margin: 0 auto; padding: 12px 20px 0; }
+        .search-wrap[hidden], .search-bar[hidden] { display: none; }
+        .search-wrap .search-box { margin-bottom: 0; box-shadow: 0 10px 24px rgba(0,0,0,.12); }
+        .search-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #e9f4ee; border: 1px solid #bfe0cb; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-weight: 600; color: #1f5a38; }
+        .search-bar .mini-btn { margin: 0; flex: none; }
     </style>
 </head>
 <body class="welcome-locked">
@@ -221,6 +231,7 @@
 
 <header>
     <div class="container header-inner">
+        <button type="button" class="search-toggle" id="searchToggle" aria-label="بحث عن غرفة بالتاريخ" aria-expanded="false" aria-controls="searchWrap">🔍</button>
         <div class="header-brand">
             <img id="hotelLogo" class="hotel-logo" alt="" hidden>
             <h1 id="hotelName">Hotel Moez</h1>
@@ -232,6 +243,21 @@
         </button>
     </div>
 </header>
+
+<div class="search-wrap" id="searchWrap" hidden>
+        <div class="search-box" id="searchBox">
+            <div class="search-row">
+                <div><label for="sIn">الوصول</label><input type="date" id="sIn"></div>
+                <div><label for="sOut">المغادرة</label><input type="date" id="sOut"></div>
+            </div>
+            <div class="search-row">
+                <div><label for="sGuests">عدد الضيوف</label><select id="sGuests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+                <div class="search-btns"><button type="button" class="submit-btn" id="sBtn">ابحث عن غرفة</button></div>
+            </div>
+            <div id="sMsg" class="search-msg"></div>
+            <button type="button" class="mini-btn" id="sClear" hidden>مسح البحث وعرض كل الغرف</button>
+        </div>
+</div>
 
 <div class="container">
     <div id="infoCurtain" class="info-curtain-wrap" aria-hidden="true">
@@ -270,18 +296,7 @@
 
     <section class="rooms-section" id="sec-rooms">
         <h2 class="section-title" id="roomsTitle">الغرف المتاحة</h2>
-        <div class="search-box" id="searchBox">
-            <div class="search-row">
-                <div><label for="sIn">الوصول</label><input type="date" id="sIn"></div>
-                <div><label for="sOut">المغادرة</label><input type="date" id="sOut"></div>
-            </div>
-            <div class="search-row">
-                <div><label for="sGuests">عدد الضيوف</label><select id="sGuests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
-                <div class="search-btns"><button type="button" class="submit-btn" id="sBtn">ابحث عن غرفة</button></div>
-            </div>
-            <div id="sMsg" class="search-msg"></div>
-            <button type="button" class="mini-btn" id="sClear" hidden>مسح البحث وعرض كل الغرف</button>
-        </div>
+        <div class="search-bar" id="searchBar" hidden><span id="searchBarText"></span><button type="button" class="mini-btn" id="sBarClear">مسح البحث</button></div>
         <p class="rooms-hint">اضغط على أي غرفة لعرض تفاصيلها وحجزها</p>
         <div class="rooms-grid">
             <div class="room-card"><div class="room-image" style="background-image: url('https://images.unsplash.com/photo-1631049307264-da0ec9d70304?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=60');"></div><div class="room-details"><h3 class="room-title">غرفة فردية</h3><ul class="room-features"><li>سرير مفرد واحد</li><li>حمام خاص</li><li>تلفزيون بشاشة مسطحة</li><li>واي فاي مجاني</li><li>تكييف هواء</li></ul><div class="room-price">250 د.ل / ليلة</div><button class="book-btn" data-room="غرفة فردية" data-price="25">احجز الآن</button></div></div>
@@ -953,6 +968,7 @@ function setPhone(re, hint) {
     }
     function clearSearch() {
         searchState = null; $('sClear').hidden = true; $('sMsg').textContent = ''; $('sMsg').className = 'search-msg';
+        $('searchBar').hidden = true; $('searchToggle').classList.remove('active');
         document.querySelectorAll('.room-card').forEach(c => { c.style.display = ''; const rc = c.querySelector('.rc-price'); if (rc && rc.dataset.orig) rc.textContent = rc.dataset.orig; });
     }
     async function runSearch() {
@@ -980,12 +996,19 @@ function setPhone(re, hint) {
             searchState = { ci, co, g, nights }; $('sClear').hidden = false;
             msg.textContent = shown ? 'متاح ' + shown + ' من أنواع الغرف لهذه التواريخ. اختر غرفة واضغط "احجز الآن".' : 'لا توجد غرف متاحة في هذه التواريخ. جرّب تواريخ أخرى.';
             msg.className = 'search-msg ' + (shown ? 'ok' : 'no');
-            if (shown) $('sBtn').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (shown) {
+                $('searchBarText').textContent = '🔍 ' + ci + ' إلى ' + co + ' (' + nights + (nights === 1 ? ' ليلة' : ' ليالي') + '، ' + g + (g === 1 ? ' ضيف' : ' ضيوف') + ') — متاح ' + shown + ' من أنواع الغرف';
+                $('searchBar').hidden = false; $('searchToggle').classList.add('active'); setSearchPanel(false);
+                $('sec-rooms').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         } catch (e) { fail('تعذر البحث الآن. حاول مرة ثانية.'); }
         finally { btn.disabled = false; }
     }
     $('sIn').min = today; $('sOut').min = today;
     $('sIn').addEventListener('change', () => { if ($('sIn').value) { const d = new Date($('sIn').value + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); $('sOut').min = d.toISOString().slice(0, 10); if ($('sOut').value && $('sOut').value <= $('sIn').value) $('sOut').value = ''; } });
+    function setSearchPanel(open) { $('searchWrap').hidden = !open; $('searchToggle').setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) $('sIn').focus({ preventScroll: true }); }
+    $('searchToggle').addEventListener('click', () => { const open = $('searchWrap').hidden; setSearchPanel(open); if (open) $('searchWrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    $('sBarClear').addEventListener('click', clearSearch);
     $('sBtn').addEventListener('click', runSearch);
     $('sClear').addEventListener('click', clearSearch);
     document.addEventListener('click', (e) => {
