@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>لوحة إدارة Hotel Moez</title>
+<link rel="manifest" href="admin.webmanifest">
+<meta name="theme-color" content="#1a2a6c">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
 body{background:#eef1f8;color:#26324d;line-height:1.6;padding-bottom:40px}
@@ -56,6 +59,7 @@ td button{padding:6px 10px;font-size:.85rem;margin:2px}
 .sumbox b{display:block;font-size:1.45rem;color:#1a2a6c;line-height:1.3}
 .filters{margin-bottom:10px}
 .cal{border-collapse:collapse;min-width:100%}.cal th,.cal td{border:1px solid #e1e5ee;padding:6px 4px;text-align:center;font-size:.8rem;white-space:nowrap}.cal th.rn{text-align:right;position:sticky;right:0;background:#f3f5fa;min-width:92px}.cal td{cursor:pointer;min-width:42px}.cal td.free{background:#d4edda}.cal td.part{background:#fff3cd}.cal td.full{background:#f8d7da}.cal td.sel{outline:3px solid #1a2a6c}
+.rep table{min-width:0}.rep h3{margin:12px 0 4px;color:#1a2a6c;font-size:1rem}
 .tplbtn{background:#fff;color:#26324d;border:2px solid #dde2ef;padding:10px;text-align:center}
 .tplbtn.on{border-color:#1a2a6c;background:#f3f6ff;font-weight:700}
 button.warn{background:#b8741a}
@@ -84,9 +88,11 @@ button.warn{background:#b8741a}
       <button data-tab="calendar" type="button">📅 التقويم والإغلاق</button>
       <button data-tab="extras" type="button">➕ الخدمات الإضافية</button>
       <button data-tab="texts" type="button">📝 النصوص والمميزات</button>
+      <button data-tab="reports" type="button">📊 التقارير والأدوات</button>
       <button data-tab="team" type="button">👥 الفريق</button>
       <button data-tab="design" type="button">🎨 التصميم والإعدادات</button>
     </div>
+    <div id="backupBanner" class="msg err hidden"></div>
     <div id="globalMsg"></div>
 
     <section id="tab-bookings" class="card">
@@ -131,6 +137,12 @@ button.warn{background:#b8741a}
       <p class="hint">كل خانة = عدد الغرف المشغولة من المتوفرة في تلك الليلة (أخضر فاضٍ، أصفر جزئي، أحمر ممتلئ). اضغط على خانة لرؤية التفاصيل.</p>
       <div class="table-wrap"><div id="calBox"></div></div>
       <div id="calDetail" style="margin-top:10px"></div>
+      <details class="avail-box" open style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:700;color:#1a2a6c">📋 قوائم اليوم (وصول ومغادرة)</summary>
+        <label for="dailyDate">التاريخ</label><input type="date" id="dailyDate">
+        <div id="dailyLists"></div>
+        <button id="dailyPrint" type="button" class="gray" style="margin-top:8px">طباعة القوائم</button>
+      </details>
       <h2 style="margin-top:24px">إغلاق تواريخ (صيانة أو حجز خاص)</h2>
       <div id="blockForm"></div>
       <div id="blockMsg"></div>
@@ -165,6 +177,29 @@ button.warn{background:#b8741a}
       <button class="save" id="saveTexts" type="button">حفظ النصوص والخدمات</button>
     </section>
 
+    <section id="tab-reports" class="card hidden">
+      <h2>التقرير الشهري</h2>
+      <label for="repMonth">الشهر (حسب تاريخ الوصول)</label><input type="month" id="repMonth">
+      <div id="repBox" class="rep" style="margin-top:10px"></div>
+      <button id="repPrint" type="button" class="gray" style="margin-top:8px">طباعة / حفظ PDF</button>
+      <h2 style="margin-top:26px">روابط الحملات (مصدر الحجز)</h2>
+      <p class="hint">اكتب اسم مصدر مثل instagram، فيظهر رابط خاص تضعه في الإعلان. الحجوزات القادمة منه تظهر مصدرها في الجدول والتقرير.</p>
+      <input id="srcName" type="text" placeholder="instagram" maxlength="30" style="direction:ltr;text-align:left">
+      <div id="srcLink" style="direction:ltr;text-align:left;word-break:break-all;margin:8px 0;font-weight:700"></div>
+      <button id="srcCopy" type="button" class="gray">نسخ الرابط</button>
+      <h2 style="margin-top:26px">رمز QR للموقع</h2>
+      <input id="qrUrl" type="text" style="direction:ltr;text-align:left">
+      <div id="qrBox" style="max-width:260px;margin:10px 0"></div>
+      <button id="qrDraw" type="button">تحديث الرمز</button> <button id="qrPrint" type="button" class="gray">طباعة الرمز</button>
+      <h2 style="margin-top:26px">نسخة احتياطية</h2>
+      <p class="hint">يصدّر الحجوزات (CSV) والإعدادات (JSON) معاً. يذكّرك أعلى اللوحة إذا مضى أسبوع بدون نسخة.</p>
+      <button id="backupNow" type="button">تصدير نسخة احتياطية الآن</button>
+      <h2 style="margin-top:26px">سجل العمليات</h2>
+      <p class="hint">من أكّد أو ألغى أو عدّل أو حذف، ومتى.</p>
+      <button id="auditLoad" type="button" class="gray">عرض آخر 50 عملية</button>
+      <div id="auditBox" class="table-wrap rep" style="margin-top:8px"></div>
+    </section>
+
     <section id="tab-team" class="card hidden">
       <h2>فريق الاستقبال</h2>
       <p class="hint">موظف الاستقبال يدخل لوحة الإدارة ويرى الحجوزات والتقويم، ويؤكد ويعدّل ويضيف حجوزات ويغلق تواريخ. ولا يقدر على الأسعار والغرف والتصميم والنصوص ولا على حذف الحجوزات.</p>
@@ -193,9 +228,10 @@ button.warn{background:#b8741a}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { initializeFirestore, collection, getDocs, getDoc, doc, addDoc, setDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, collection, getDocs, getDoc, doc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
 const firebaseConfig = {
@@ -258,7 +294,7 @@ onAuthStateChanged(auth, async (user) => {
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-  ['bookings', 'rooms', 'calendar', 'extras', 'texts', 'team', 'design'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['bookings', 'rooms', 'calendar', 'extras', 'texts', 'reports', 'team', 'design'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
 });
 
 /* ---------- الإعدادات ---------- */
@@ -856,7 +892,7 @@ async function loadBookings() {
     bookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     bookings.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     try { const ns = await withTimeout(getDocs(collection(db, 'bookingNotes')), 15000); notes = {}; ns.docs.forEach(d => { notes[d.id] = d.data(); }); } catch (_) {}
-    bookingsLoaded = true; lastSeen = maxCreated();
+    bookingsLoaded = true; lastSeen = maxCreated(); checkBackup();
     renderBookings();
   } catch (err) {
     body.textContent = ''; const t2 = document.createElement('tr'), d2 = document.createElement('td'); d2.colSpan = 9; d2.textContent = 'تعذر تحميل الحجوزات: ' + errText(err); t2.appendChild(d2); body.appendChild(t2);
@@ -877,6 +913,7 @@ async function setStatus(b, next) {
     await withTimeout(updateDoc(doc(db, 'bookings', b.id), { status: next }));
     try { await updateDoc(doc(db, 'availability', b.id), { status: next }); } catch (_) {}
     b.status = next; say('bkMsg', ''); renderBookings();
+    logAction(next === 'confirmed' ? 'تأكيد' : next === 'cancelled' ? 'إلغاء' : 'تغيير حالة', b, prev + ' ← ' + next);
     if (next === 'confirmed' && prev !== 'confirmed') afterConfirm(b);
   } catch (err) { say('bkMsg', 'تعذر التحديث: ' + errText(err), false); }
 }
@@ -891,13 +928,14 @@ function mkBtn(text, cls) { const x = document.createElement('button'); x.type =
 function renderBookings() {
   const list = filteredBookings();
   const body = $('bkBody'); body.textContent = ''; $('bkCount').textContent = '(' + (list.length === bookings.length ? bookings.length : list.length + ' من ' + bookings.length) + ')';
-  renderAvailability(); renderSummary();
+  renderAvailability(); renderSummary(); renderDaily(); renderReport();
   if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 9; td.textContent = bookings.length ? 'لا نتائج مطابقة للبحث.' : 'لا توجد حجوزات حالياً.'; tr.appendChild(td); body.appendChild(tr); return; }
   list.forEach((b) => {
     const tr = document.createElement('tr');
-    [b.name + (suspiciousPhone(b.phone) || suspiciousEmail(b.email) ? ' ⚠️' : ''), b.phone, b.roomType + (b.extrasText ? ' + ' + b.extrasText : ''), b.checkin, b.checkout, b.guests, (b.total != null ? b.total + ' د.ل' : '')].forEach(v => { const td = document.createElement('td'); td.textContent = v == null ? '' : String(v); tr.appendChild(td); });
+    [b.name + (suspiciousPhone(b.phone) || suspiciousEmail(b.email) ? ' ⚠️' : '') + repeatMark(b), b.phone, b.roomType + (b.extrasText ? ' + ' + b.extrasText : ''), b.checkin, b.checkout, b.guests, (b.total != null ? b.total + ' د.ل' : '')].forEach(v => { const td = document.createElement('td'); td.textContent = v == null ? '' : String(v); tr.appendChild(td); });
     const nt = notes[b.id];
-    if (nt && ((nt.deposit || 0) > 0 || nt.note)) { const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:#5b6478;white-space:normal'; sm.textContent = ((nt.deposit || 0) > 0 ? '💰 دفعة ' + nt.deposit + ' د.ل، متبقي ' + Math.max(0, (b.total || 0) - nt.deposit) + ' د.ل. ' : '') + (nt.note ? '📝 ' + nt.note : ''); tr.firstChild.appendChild(sm); }
+    if (nt && ((nt.deposit || 0) > 0 || nt.note || nt.roomNumber)) { const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:#5b6478;white-space:normal'; sm.textContent = (nt.roomNumber ? '🚪 غرفة ' + nt.roomNumber + '. ' : '') + ((nt.deposit || 0) > 0 ? '💰 دفعة ' + nt.deposit + ' د.ل، متبقي ' + Math.max(0, (b.total || 0) - nt.deposit) + ' د.ل. ' : '') + (nt.note ? '📝 ' + nt.note : ''); tr.firstChild.appendChild(sm); }
+    if (b.source) { const s2 = document.createElement('small'); s2.style.cssText = 'display:block;color:#8a6d00'; s2.textContent = '🔗 ' + b.source; tr.firstChild.appendChild(s2); }
     const st = document.createElement('td'); const bd = document.createElement('span');
     const kind = b.status === 'confirmed' ? ['confirmed', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'ملغي'] : isStale(b) ? ['stale', 'انتهت مهلة التأكيد'] : ['pending', 'بانتظار التأكيد'];
     bd.className = 'badge ' + kind[0]; bd.textContent = kind[1]; st.appendChild(bd); tr.appendChild(st);
@@ -924,7 +962,7 @@ function renderBookings() {
       try {
         await withTimeout(deleteDoc(doc(db, 'bookings', b.id)));
         try { await deleteDoc(doc(db, 'availability', b.id)); } catch (_) {}
-        bookings = bookings.filter(x => x.id !== b.id); renderBookings();
+        logAction('حذف نهائي', b, b.roomType + ' ' + b.checkin); bookings = bookings.filter(x => x.id !== b.id); renderBookings();
       } catch (err) { say('bkMsg', 'تعذر الحذف: ' + errText(err), false); del.disabled = false; }
     });
     if (role === 'owner') ac.appendChild(del); tr.appendChild(ac); body.appendChild(tr);
@@ -1083,7 +1121,7 @@ async function saveManual() {
       try { await updateDoc(doc(db, 'availability', ref.id), { status: 'confirmed' }); } catch (_) {}
       b.status = 'confirmed';
     }
-    bookings.unshift(b); renderBookings();
+    bookings.unshift(b); renderBookings(); logAction('حجز يدوي', b, b.roomType + ' ' + b.checkin);
     say('manualMsg', 'تم حفظ الحجز' + (b.status === 'confirmed' ? ' وتأكيده' : '') + '. تقدر تطبع الإيصال أو ترسل واتساب من الجدول.', true);
     if (b.status === 'confirmed' && email) afterConfirm(b);
     $('m-name').value = ''; $('m-phone').value = ''; $('m-email').value = '';
@@ -1095,9 +1133,9 @@ async function saveManual() {
 function csvCell(v) { let t = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }
 function exportCsv() {
   if (!bookings.length) return say('bkMsg', 'لا توجد حجوزات للتصدير.', false);
-  const head = ['رقم الحجز', 'الاسم', 'الهاتف', 'البريد', 'الغرفة', 'الضيوف', 'الوصول', 'المغادرة', 'الليالي', 'سعر الليلة', 'الخدمات الإضافية', 'إجمالي الخدمات', 'الإجمالي', 'الحالة', 'تاريخ الإنشاء', 'الدفعة', 'المتبقي', 'ملاحظة'];
+  const head = ['رقم الحجز', 'الاسم', 'الهاتف', 'البريد', 'الغرفة', 'الضيوف', 'الوصول', 'المغادرة', 'الليالي', 'سعر الليلة', 'الخدمات الإضافية', 'إجمالي الخدمات', 'الإجمالي', 'الحالة', 'تاريخ الإنشاء', 'الدفعة', 'المتبقي', 'ملاحظة', 'المصدر', 'رقم الغرفة'];
   const st = { pending: 'بانتظار التأكيد', confirmed: 'مؤكد', cancelled: 'ملغي' };
-  const rows = bookings.map(b => [b.id, b.name, b.phone, b.email, b.roomType, b.guests, b.checkin, b.checkout, b.nights, b.pricePerNight, b.extrasText || '', b.extrasTotal || 0, b.total, st[b.status] || b.status, b.createdAt, (notes[b.id] || {}).deposit || 0, Math.max(0, (b.total || 0) - ((notes[b.id] || {}).deposit || 0)), (notes[b.id] || {}).note || ''].map(csvCell).join(','));
+  const rows = bookings.map(b => [b.id, b.name, b.phone, b.email, b.roomType, b.guests, b.checkin, b.checkout, b.nights, b.pricePerNight, b.extrasText || '', b.extrasTotal || 0, b.total, st[b.status] || b.status, b.createdAt, (notes[b.id] || {}).deposit || 0, Math.max(0, (b.total || 0) - ((notes[b.id] || {}).deposit || 0)), (notes[b.id] || {}).note || '', b.source || '', (notes[b.id] || {}).roomNumber || ''].map(csvCell).join(','));
   const blob = new Blob(['\uFEFF' + [head.map(csvCell).join(',')].concat(rows).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob); const a = document.createElement('a');
   a.href = url; a.download = 'bookings-' + localDate(0) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
@@ -1108,7 +1146,7 @@ $('exportBk').addEventListener('click', exportCsv);
 
 /* ---------- الصلاحيات: مالك واستقبال ---------- */
 let role = 'owner', staffList = [];
-const OWNER_ONLY_TABS = ['rooms', 'extras', 'texts', 'design', 'team'];
+const OWNER_ONLY_TABS = ['rooms', 'extras', 'texts', 'design', 'team', 'reports'];
 async function detectRole() {
   try {
     const s = await withTimeout(getDoc(doc(db, 'config', 'staff')), 15000);
@@ -1239,7 +1277,7 @@ function renderBlocks() {
     const row = document.createElement('div'); row.className = 'av-row';
     const s = document.createElement('span'); s.textContent = x.roomType + ' | ' + x.checkin + ' إلى ' + x.checkout + (x.reason ? ' | ' + x.reason : '');
     const del = mkBtn('إلغاء الإغلاق', 'danger');
-    twoStep(del, 'إلغاء الإغلاق', async () => { try { await withTimeout(deleteDoc(doc(db, 'availability', x.id))); await loadBlocks(); } catch (err) { say('blockMsg', 'تعذر الإلغاء: ' + errText(err), false); del.disabled = false; } });
+    twoStep(del, 'إلغاء الإغلاق', async () => { try { await withTimeout(deleteDoc(doc(db, 'availability', x.id))); logAction('إلغاء إغلاق', { name: x.roomType }, x.checkin + ' إلى ' + x.checkout); await loadBlocks(); } catch (err) { say('blockMsg', 'تعذر الإلغاء: ' + errText(err), false); del.disabled = false; } });
     row.appendChild(s); row.appendChild(del); box.appendChild(row);
   });
 }
@@ -1252,7 +1290,7 @@ $('blockSave').addEventListener('click', async () => {
   const btn = $('blockSave'); btn.disabled = true; say('blockMsg', '');
   try {
     for (let i = 0; i < qty; i++) await withTimeout(addDoc(collection(db, 'availability'), { roomType: room, checkin: from, checkout: to, status: 'blocked', reason: why, createdAt: new Date().toISOString() }));
-    say('blockMsg', 'تم إغلاق التواريخ.', true); await loadBlocks();
+    say('blockMsg', 'تم إغلاق التواريخ.', true); logAction('إغلاق تواريخ', { name: room }, from + ' إلى ' + to + ' × ' + qty); await loadBlocks();
   } catch (err) { say('blockMsg', 'تعذر الإغلاق: ' + errText(err) + ' (تأكد من نشر القواعد الجديدة).', false); }
   finally { btn.disabled = false; }
 });
@@ -1270,6 +1308,7 @@ function openEdit(b) {
   add('عدد الضيوف', mk('number', 'e-guests', b.guests));
   const nt = notes[b.id] || {};
   const dep = mk('number', 'e-dep', nt.deposit || 0); dep.min = '0'; dep.inputMode = 'numeric'; add('الدفعة المقدمة المستلمة (د.ل)', dep);
+  const rno = mk('text', 'e-roomno', nt.roomNumber || ''); rno.maxLength = 10; add('رقم الغرفة الفعلي (مثل 205)', rno);
   const note = document.createElement('textarea'); note.id = 'e-note'; note.maxLength = 300; note.value = nt.note || ''; note.style.minHeight = '60px'; add('ملاحظة داخلية (لا تظهر للزبون)', note);
   const msg = document.createElement('div'); msg.id = 'editMsg'; box.appendChild(msg);
   const save = mkBtn('حفظ التعديل', 'save'); save.style.marginTop = '10px'; save.addEventListener('click', saveEdit);
@@ -1278,7 +1317,7 @@ function openEdit(b) {
 }
 async function saveEdit() {
   const b = editing; if (!b) return;
-  const roomKey = $('e-room').value, ci = $('e-in').value, co = $('e-out').value, guests = Number($('e-guests').value), dep = Number($('e-dep').value || 0), note = $('e-note').value.trim().slice(0, 300);
+  const roomKey = $('e-room').value, ci = $('e-in').value, co = $('e-out').value, guests = Number($('e-guests').value), dep = Number($('e-dep').value || 0), note = $('e-note').value.trim().slice(0, 300), roomNumber = $('e-roomno').value.trim().slice(0, 10);
   const r = settings.rooms.find(x => x.key === roomKey);
   const err = (t) => say('editMsg', t, false);
   if (!r) return err('نوع الغرفة غير موجود في الإعدادات.');
@@ -1302,14 +1341,118 @@ async function saveEdit() {
     await withTimeout(updateDoc(doc(db, 'bookings', b.id), patch));
     try { await updateDoc(doc(db, 'availability', b.id), { roomType: roomKey, checkin: ci, checkout: co }); }
     catch (_) { await setDoc(doc(db, 'availability', b.id), { roomType: roomKey, checkin: ci, checkout: co, status: b.status, createdAt: b.createdAt || new Date().toISOString() }); }
-    await withTimeout(setDoc(doc(db, 'bookingNotes', b.id), { note, deposit: dep, updatedAt: new Date().toISOString() }));
-    Object.assign(b, patch); notes[b.id] = { note, deposit: dep };
+    await withTimeout(setDoc(doc(db, 'bookingNotes', b.id), { note, deposit: dep, roomNumber, updatedAt: new Date().toISOString() }));
+    Object.assign(b, patch); notes[b.id] = { note, deposit: dep, roomNumber }; logAction('تعديل', b, roomKey + ' ' + ci + ' ← ' + co);
     editing = null; $('editBox').classList.add('hidden'); renderBookings(); renderCalendar();
     say('bkMsg', 'تم حفظ تعديل الحجز.', true);
   } catch (e) { err('تعذر الحفظ: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'); }
 }
 
-function renderAll() { renderRooms(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); }
+/* ---------- قوائم اليوم، التقارير، الأدوات ---------- */
+function printHtml(title, body) {
+  const w = window.open('', '_blank', 'width=820,height=700');
+  if (!w) { say('bkMsg', 'اسمح بالنوافذ المنبثقة للطباعة.', false); return; }
+  w.document.write(cu('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#1a2a3a}h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:18px}table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border:1px solid #999;padding:6px;text-align:right;font-size:.9rem}th{background:#eee}@media print{.noprint{display:none}}</style></head><body>' + body + '<p class="noprint"><button onclick="window.print()">طباعة / حفظ PDF</button></p></body></html>'));
+  w.document.close();
+}
+function tableHtml(head, rows) {
+  return '<table><thead><tr>' + head.map(h => '<th>' + escapeHtml(h) + '</th>').join('') + '</tr></thead><tbody>' +
+    (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + escapeHtml(c) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + head.length + '">لا يوجد</td></tr>') + '</tbody></table>';
+}
+function sameGuest(a, b) { const k = x => String(x.phone || '').replace(/\D/g, '').slice(-9); return k(a).length >= 7 && k(a) === k(b); }
+function repeatMark(b) { const n = bookings.filter(x => x.id !== b.id && x.status !== 'cancelled' && sameGuest(x, b)).length; return n ? ' 🔁(' + (n + 1) + ')' : ''; }
+function logAction(action, b, detail) {
+  try {
+    const by = (auth.currentUser && auth.currentUser.email) || '';
+    addDoc(collection(db, 'auditLog'), { action, bookingId: (b && b.id) || '', name: String((b && b.name) || '').slice(0, 80), by, at: new Date().toISOString(), detail: String(detail || '').slice(0, 200) }).catch(() => {});
+  } catch (_) {}
+}
+
+/* قوائم اليوم */
+const DAILY_HEAD = ['الاسم', 'الهاتف', 'الغرفة', 'الضيوف', 'الحالة', 'المتبقي'];
+function dailyRows(date) {
+  const live = bookings.filter(x => x.status !== 'cancelled');
+  const row = (b) => { const nt = notes[b.id] || {}; return [b.name, b.phone, b.roomType + (nt.roomNumber ? ' (غرفة ' + nt.roomNumber + ')' : ''), b.guests, b.status === 'confirmed' ? 'مؤكد' : 'بانتظار التأكيد', Math.max(0, (b.total || 0) - (nt.deposit || 0)) + ' د.ل']; };
+  return { arr: live.filter(x => x.checkin === date).map(row), dep: live.filter(x => x.checkout === date).map(row) };
+}
+function renderDaily() {
+  const d = $('dailyDate').value || localDate(0), r = dailyRows(d), box = $('dailyLists'); box.textContent = '';
+  [['الوصول', r.arr], ['المغادرة', r.dep]].forEach(([t, rows]) => {
+    const h = document.createElement('h3'); h.textContent = t + ' (' + rows.length + ')'; h.style.cssText = 'margin:12px 0 4px;color:#1a2a6c'; box.appendChild(h);
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'لا يوجد.'; box.appendChild(p); }
+    rows.forEach(x => { const p = document.createElement('p'); p.textContent = '• ' + x[0] + ' — ' + x[2] + ' — ' + x[1] + ' — ' + x[4] + (x[5] !== '0 د.ل' ? ' — متبقي ' + x[5] : ''); box.appendChild(p); });
+  });
+}
+$('dailyDate').value = localDate(0); $('dailyDate').addEventListener('change', renderDaily);
+$('dailyPrint').addEventListener('click', () => {
+  const d = $('dailyDate').value || localDate(0), r = dailyRows(d);
+  printHtml('قوائم يوم ' + d, '<h1>' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + ' — قوائم يوم ' + escapeHtml(d) + '</h1><h2>الوصول (' + r.arr.length + ')</h2>' + tableHtml(DAILY_HEAD, r.arr) + '<h2>المغادرة (' + r.dep.length + ')</h2>' + tableHtml(DAILY_HEAD, r.dep));
+});
+
+/* التقرير الشهري */
+function monthStats(month) {
+  const list = bookings.filter(b => String(b.checkin || '').slice(0, 7) === month);
+  const conf = list.filter(b => b.status === 'confirmed'), canc = list.filter(b => b.status === 'cancelled');
+  const rev = conf.reduce((s, b) => s + (b.total || 0), 0), nightsSold = conf.reduce((s, b) => s + (b.nights || 0), 0);
+  const ym = month.split('-').map(Number), dim = new Date(Date.UTC(ym[0], ym[1], 0)).getUTCDate();
+  const rooms = settings.rooms.reduce((s, r) => s + (r.inventory || 0), 0) || 1;
+  const byRoom = {}, bySrc = {};
+  conf.forEach(b => { const o = byRoom[b.roomType] || (byRoom[b.roomType] = { n: 0, nights: 0, rev: 0 }); o.n++; o.nights += b.nights || 0; o.rev += b.total || 0; });
+  list.filter(b => b.status !== 'cancelled').forEach(b => { const k = b.source || 'مباشر'; const o = bySrc[k] || (bySrc[k] = { n: 0, rev: 0 }); o.n++; if (b.status === 'confirmed') o.rev += b.total || 0; });
+  return { list, conf, canc, rev, occ: Math.min(100, Math.round(nightsSold * 100 / (rooms * dim))), avgStay: conf.length ? (nightsSold / conf.length).toFixed(1) : '0', byRoom, bySrc,
+    extras: conf.reduce((s, b) => s + (b.extrasTotal || 0), 0), deposits: conf.reduce((s, b) => s + ((notes[b.id] || {}).deposit || 0), 0) };
+}
+function reportParts(m) {
+  const st = monthStats(m);
+  return { summary: [['إجمالي الحجوزات', st.list.length], ['المؤكدة', st.conf.length], ['الملغية', st.canc.length], ['الإيراد المؤكد', st.rev + ' د.ل'], ['الإشغال', st.occ + '%'], ['متوسط الإقامة', st.avgStay + ' ليلة'], ['إيراد الخدمات الإضافية', st.extras + ' د.ل'], ['الدفعات المستلمة', st.deposits + ' د.ل']],
+    rooms: Object.entries(st.byRoom).sort((x, y) => y[1].rev - x[1].rev).map(([k, o]) => [k, o.n, o.nights, o.rev + ' د.ل']),
+    srcs: Object.entries(st.bySrc).sort((x, y) => y[1].n - x[1].n).map(([k, o]) => [k, o.n, o.rev + ' د.ل']) };
+}
+const ROOM_HEAD = ['نوع الغرفة', 'حجوزات مؤكدة', 'الليالي', 'الإيراد'], SRC_HEAD = ['المصدر', 'الحجوزات', 'الإيراد المؤكد'];
+function renderReport() {
+  const m = $('repMonth').value || localDate(0).slice(0, 7), P = reportParts(m), box = $('repBox'); box.textContent = '';
+  const g = document.createElement('div'); g.className = 'sumgrid';
+  P.summary.forEach(([l, v]) => { const d = document.createElement('div'); d.className = 'sumbox'; const b = document.createElement('b'); b.textContent = String(v); d.appendChild(b); d.appendChild(document.createTextNode(l)); g.appendChild(d); });
+  box.appendChild(g);
+  const w = document.createElement('div'); w.innerHTML = '<h3>حسب نوع الغرفة</h3>' + tableHtml(ROOM_HEAD, P.rooms) + '<h3>حسب مصدر الحجز</h3>' + tableHtml(SRC_HEAD, P.srcs); box.appendChild(w);
+}
+$('repMonth').value = localDate(0).slice(0, 7); $('repMonth').addEventListener('change', renderReport);
+$('repPrint').addEventListener('click', () => {
+  const m = $('repMonth').value || localDate(0).slice(0, 7), P = reportParts(m);
+  printHtml('تقرير ' + m, '<h1>' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + ' — تقرير شهر ' + escapeHtml(m) + '</h1>' + tableHtml(['البند', 'القيمة'], P.summary.map(x => [x[0], String(x[1])])) + '<h2>حسب نوع الغرفة</h2>' + tableHtml(ROOM_HEAD, P.rooms) + '<h2>حسب مصدر الحجز</h2>' + tableHtml(SRC_HEAD, P.srcs));
+});
+
+/* روابط الحملات و QR */
+const siteBase = () => new URL('./', location.href).href;
+$('srcName').addEventListener('input', () => { const v = $('srcName').value.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30); $('srcLink').textContent = v ? siteBase() + '?src=' + v : ''; });
+$('srcCopy').addEventListener('click', async () => { const t = $('srcLink').textContent; if (!t) return; try { await navigator.clipboard.writeText(t); $('srcCopy').textContent = 'تم النسخ ✓'; } catch (_) { $('srcCopy').textContent = 'انسخ الرابط يدوياً'; } });
+function drawQr() {
+  const box = $('qrBox'); box.textContent = '';
+  if (typeof qrcode !== 'function') { box.textContent = 'تعذر تحميل مولّد QR (تأكد من الإنترنت ثم حدّث الصفحة).'; return; }
+  try { const qr = qrcode(0, 'M'); qr.addData($('qrUrl').value.trim() || siteBase()); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true }); }
+  catch (_) { box.textContent = 'تعذر إنشاء الرمز.'; }
+}
+$('qrUrl').value = siteBase(); $('qrDraw').addEventListener('click', drawQr);
+$('qrPrint').addEventListener('click', () => { drawQr(); const svg = $('qrBox').innerHTML; if (!svg || svg.length < 40) return; printHtml('رمز QR', '<h1 style="text-align:center">' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + '</h1><div style="width:300px;margin:20px auto">' + svg + '</div><p style="text-align:center;direction:ltr">' + escapeHtml($('qrUrl').value) + '</p>'); });
+
+/* النسخ الاحتياطي وسجل العمليات */
+function checkBackup() {
+  if (role !== 'owner') return;
+  let last = 0; try { last = Number(localStorage.getItem('hm_lastBackup') || 0); } catch (_) {}
+  const el = $('backupBanner');
+  if (Date.now() - last > 7 * 86400000) { el.classList.remove('hidden'); el.textContent = '⏰ مضى أكثر من أسبوع على آخر نسخة احتياطية. '; const b = mkBtn('تصدير الآن'); b.style.marginInlineStart = '8px'; b.addEventListener('click', backupNow); el.appendChild(b); }
+  else el.classList.add('hidden');
+}
+function backupNow() { exportCsv(); exportSettings(); try { localStorage.setItem('hm_lastBackup', String(Date.now())); } catch (_) {} $('backupBanner').classList.add('hidden'); }
+$('backupNow').addEventListener('click', backupNow);
+$('auditLoad').addEventListener('click', async () => {
+  const box = $('auditBox'); box.textContent = 'جارٍ التحميل...';
+  try { const snap = await withTimeout(getDocs(query(collection(db, 'auditLog'), orderBy('at', 'desc'), limit(50)))); const rows = snap.docs.map(d => d.data());
+    box.innerHTML = tableHtml(['الوقت', 'المستخدم', 'العملية', 'الحجز', 'تفاصيل'], rows.map(x => [new Date(x.at).toLocaleString('ar'), x.by, x.action, x.name, x.detail || ''])); }
+  catch (e) { box.textContent = 'تعذر التحميل: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'; }
+});
+
+function renderAll() { renderRooms(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); drawQr(); }
 </script>
 </body>
 </html>
