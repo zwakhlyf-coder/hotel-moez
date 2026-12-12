@@ -704,6 +704,7 @@
             status: 'pending'
         };
 
+        try { const sv = localStorage.getItem('hm_src'); if (sv && /^[A-Za-z0-9_-]{1,30}$/.test(sv)) bookingPayload.source = sv; } catch (_) {}
         let bookingId = '';
         let writeStep = 'bookings';
         try {
@@ -827,6 +828,7 @@
         if (!(holdHours > 0) || b.status !== 'pending' || !b.createdAt) return false;
         const t = Date.parse(b.createdAt); return Number.isFinite(t) && Date.now() - t > holdHours * 3600000;
     }
+    try { const q = new URLSearchParams(location.search).get('src'); if (q && /^[A-Za-z0-9_-]{1,30}$/.test(q)) localStorage.setItem('hm_src', q); } catch (_) {}
     let bookedTemplateId = '';
     let siteTexts = { name: 'Hotel Moez', phone: '0923884325' };
     function receiptUrl(id) { return new URL('receipt.html?id=' + encodeURIComponent(id), location.href).href; }
@@ -946,6 +948,19 @@ function setPhone(re, hint) {
         if (n) { wa.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('السلام عليكم، أرغب بالاستفسار عن الحجز في ' + siteTexts.name); wa.style.display = ''; } else wa.style.display = 'none';
         const d = String(siteTexts.phone || '').replace(/[^\d+]/g, '');
         if (d) { tel.href = 'tel:' + d; tel.style.display = ''; } else tel.style.display = 'none';
+    }
+    function applyJsonLd(t) {
+        try {
+            const old = document.getElementById('jsonld'); if (old) old.remove();
+            const prices = Object.values(roomPrices);
+            const o = { '@context': 'https://schema.org', '@type': 'Hotel', name: (t.hotelName || 'Hotel Moez'), url: location.origin + location.pathname.replace(/[^/]*$/, '') };
+            if (t.phone) o.telephone = t.phone; if (t.email) o.email = t.email;
+            if (t.address) o.address = { '@type': 'PostalAddress', streetAddress: t.address };
+            if (t.mapsUrl && URLRE.test(t.mapsUrl)) o.hasMap = t.mapsUrl;
+            if (prices.length) o.priceRange = 'من ' + Math.min(...prices) + ' ' + CUR;
+            if (t.checkInTime) o.checkinTime = t.checkInTime; if (t.checkOutTime) o.checkoutTime = t.checkOutTime;
+            const sc = document.createElement('script'); sc.type = 'application/ld+json'; sc.id = 'jsonld'; sc.textContent = JSON.stringify(o); document.head.appendChild(sc);
+        } catch (_) {}
     }
     function applyLocation(t) {
         const addr = typeof t.address === 'string' ? t.address.trim() : '', url = typeof t.mapsUrl === 'string' && URLRE.test(t.mapsUrl.trim()) ? t.mapsUrl.trim() : '';
@@ -1098,7 +1113,7 @@ function setPhone(re, hint) {
             if (typeof t.whatsapp === 'string' && t.whatsapp.trim()) siteTexts.whatsapp = t.whatsapp.trim();
             if (Number.isInteger(t.holdHours) && t.holdHours >= 0 && t.holdHours <= 720) holdHours = t.holdHours;
             if (typeof t.bookedTemplate === 'string' && /^template_[A-Za-z0-9_]+$/.test(t.bookedTemplate.trim())) bookedTemplateId = t.bookedTemplate.trim();
-            applyLocation(t); updateFabs(); renderReviews(st.reviews); renderFaq(st.faq);
+            applyLocation(t); updateFabs(); renderReviews(st.reviews); renderFaq(st.faq); setTimeout(() => applyJsonLd(t), 0);
             const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
             if (phone || mail) {
                 const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
