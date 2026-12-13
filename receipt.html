@@ -23,14 +23,15 @@ button,a.btn{border:0;border-radius:9px;padding:11px 18px;background:#0c2f3a;col
 button.gray,a.gray{background:#6c757d}
 input{width:100%;padding:12px;border:1px solid #cdd3e3;border-radius:9px;font-size:1rem;margin:10px 0}
 .msg{text-align:center;padding:14px;color:#8a1f1f;font-weight:700}
-@media print{body{background:#fff;padding:0}.receipt{border:1px solid #999}.actions{display:none}}
+@media print{.reqbox{display:none}body{background:#fff;padding:0}.receipt{border:1px solid #999}.actions{display:none}}
+.reqbox{margin-top:18px;padding:14px;border:1px dashed #0c2f3a;border-radius:12px;background:#f6f8f8}.reqbox textarea,.reqbox select{width:100%;padding:10px;border:1px solid #cdd3e3;border-radius:9px;margin:6px 0;font-size:1rem}.policy{color:#586b70;font-size:.92rem;margin-bottom:8px}.reqok{font-weight:700;color:#1f5a38}.reqerr{font-weight:700;color:#8a1f1f}
 </style>
 </head>
 <body>
 <main class="receipt" id="box"><p class="msg" style="color:#26324d">جارٍ تحميل الإيصال...</p></main>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { initializeFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 const app = initializeApp({
         apiKey: "AIzaSyDnsdGKYU5YSNKQ6D4xwINmwjdI0TQNdXY",
         authDomain: "hotel-moez.firebaseapp.com",
@@ -40,6 +41,8 @@ const app = initializeApp({
         appId: "1:334512452307:web:64b2094b8c36aa8f429a26",
         measurementId: "G-2DCQWE5YND"
     });
+const APP_CHECK_SITE_KEY = ''; // مفتاح reCAPTCHA v3 للحماية (App Check). اتركه فارغاً حتى تفعّله من Firebase.
+    if (APP_CHECK_SITE_KEY) { try { const ac = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js'); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check failed', e); } }
 const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
 const box = document.getElementById('box');
 const withTimeout = (p, ms = 20000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
@@ -129,6 +132,25 @@ async function main() {
   a.appendChild(cp);
   const wa = el('a', 'مشاركة واتساب', 'btn gray'); wa.href = 'https://wa.me/?text=' + encodeURIComponent('إيصال حجزي في ' + hotel + ':\n' + location.href); wa.target = '_blank'; wa.rel = 'noopener'; a.appendChild(wa);
   box.appendChild(a);
+  if (b.status !== 'cancelled') {
+    const rb = el('div', null, 'reqbox'); box.appendChild(rb);
+    if (site.cancelPolicy) rb.appendChild(el('p', 'سياسة الإلغاء: ' + site.cancelPolicy, 'policy'));
+    let existing = null;
+    try { const rs = await withTimeout(getDoc(doc(db, 'cancelRequests', id)), 8000); if (rs.exists()) existing = rs.data(); } catch (_) {}
+    if (existing) rb.appendChild(el('p', existing.handled ? '✅ تمت معالجة طلبك من إدارة الفندق.' : '📩 تم تسجيل طلبك (' + (existing.type === 'cancel' ? 'إلغاء' : 'تعديل') + ') وسيتواصل معك الفندق قريباً.', 'reqok'));
+    else {
+      rb.appendChild(el('b', 'تحتاج إلغاء الحجز أو تعديله؟'));
+      const sel = el('select'); [['cancel', 'طلب إلغاء الحجز'], ['change', 'طلب تعديل التواريخ أو الغرفة']].forEach(([v, t]) => { const o = el('option', t); o.value = v; sel.appendChild(o); }); rb.appendChild(sel);
+      const ta = el('textarea'); ta.placeholder = 'اكتب ملاحظتك (اختياري)'; ta.maxLength = 300; ta.rows = 3; rb.appendChild(ta);
+      const msg = el('p'); const go = el('button', 'إرسال الطلب'); rb.appendChild(go); rb.appendChild(msg);
+      go.addEventListener('click', async () => {
+        go.disabled = true; msg.textContent = ''; msg.className = '';
+        try { await withTimeout(setDoc(doc(db, 'cancelRequests', id), { type: sel.value, note: ta.value.trim().slice(0, 300), createdAt: new Date().toISOString() }), 15000);
+          rb.textContent = ''; rb.appendChild(el('p', '📩 تم إرسال طلبك، وسيتواصل معك الفندق قريباً.', 'reqok')); }
+        catch (e) { go.disabled = false; msg.className = 'reqerr'; msg.textContent = 'تعذر إرسال الطلب. حاول مرة ثانية أو تواصل مع الفندق هاتفياً.'; }
+      });
+    }
+  }
 }
 main();
 </script>
