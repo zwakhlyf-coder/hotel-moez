@@ -391,6 +391,8 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const APP_CHECK_SITE_KEY = ''; // مفتاح reCAPTCHA v3 للحماية (App Check). اتركه فارغاً حتى تفعّله من Firebase.
+    if (APP_CHECK_SITE_KEY) { try { const ac = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js'); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check failed', e); } }
     try { getAnalytics(app); } catch (_) {}
     const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
     const bookingsCol = collection(db, "bookings");
@@ -461,7 +463,9 @@
     function calculateTotal() {
         const room = roomTypeInput.value, ci = checkinInput.value, co = checkoutInput.value;
         const nights = ci && co && co > ci ? nightsBetween(ci, co) : 0;
-        const base = roomPrices[room] && nights > 0 ? nights * roomPrices[room] : 0;
+        const eff = ci ? effPrice(room, ci) : (roomPrices[room] || 0);
+        const base = roomPrices[room] && nights > 0 ? nights * eff : 0;
+        const sn = ci ? seasonOf(ci) : null; const seasonNote = sn && sn.pct ? ' — سعر موسمي: ' + sn.name + ' (' + (sn.pct > 0 ? '+' : '') + sn.pct + '%)' : '';
         const modeOf = (x) => {
             if (x.per !== 'choice') return x.per;
             const cb = document.querySelector('#extrasList input[type=checkbox][value="' + x.id + '"]');
@@ -477,8 +481,8 @@
         const es = $('extrasSummary');
         if (es) es.textContent = '➕ خدمات إضافية (اختياري)' + (chosen ? ' — ' + chosen + ' مختارة' + (extrasTotal ? ' (+' + extrasTotal + ' د.ل)' : '') : '');
         $('totalPrice').textContent = total + ' د.ل';
-        $('nightCount').textContent = 'عدد الليالي: ' + nights + (extrasTotal ? ' (تشمل الخدمات الإضافية: ' + extrasTotal + ' د.ل)' : '');
-        return { nights, total, pricePerNight: roomPrices[room] || 0, extrasTotal, extraIds: picked.map(x => x.id), extrasText, extrasNights };
+        $('nightCount').textContent = 'عدد الليالي: ' + nights + (extrasTotal ? ' (تشمل الخدمات الإضافية: ' + extrasTotal + ' د.ل)' : '') + seasonNote;
+        return { nights, total, pricePerNight: eff, extrasTotal, extraIds: picked.map(x => x.id), extrasText, extrasNights };
     }
     function resetBookingFormState() {
         bookingForm.reset();
@@ -802,7 +806,9 @@
     });
 
 
-    let holdHours = 24;
+    let holdHours = 24, seasons = [];
+    function seasonOf(ci) { for (const x of seasons) { if (ci >= x.from && ci <= x.to) return x; } return null; }
+    function effPrice(room, ci) { const sn = ci ? seasonOf(ci) : null; return Math.round((roomPrices[room] || 0) * (100 + (sn ? sn.pct : 0)) / 100); }
     function waNumber(phone) {
         let d = String(phone || '').replace(/\D/g, '');
         if (d.startsWith('00')) d = d.slice(2);
@@ -1005,7 +1011,7 @@ function setPhone(re, hint) {
                 const ok = used < (roomInventory[key] || 1) && (maxGuestsByRoom[key] || 4) >= g;
                 card.style.display = ok ? '' : 'none';
                 const rc = card.querySelector('.rc-price');
-                if (rc) { if (!rc.dataset.orig) rc.dataset.orig = rc.textContent; rc.textContent = ok ? (roomPrices[key] * nights) + ' د.ل لـ ' + nights + (nights === 1 ? ' ليلة' : ' ليالي') : rc.dataset.orig; }
+                if (rc) { if (!rc.dataset.orig) rc.dataset.orig = rc.textContent; rc.textContent = ok ? (effPrice(key, ci) * nights) + ' د.ل لـ ' + nights + (nights === 1 ? ' ليلة' : ' ليالي') : rc.dataset.orig; }
                 if (ok) shown++;
             });
             searchState = { ci, co, g, nights }; $('sClear').hidden = false;
@@ -1113,7 +1119,9 @@ function setPhone(re, hint) {
             if (typeof t.whatsapp === 'string' && t.whatsapp.trim()) siteTexts.whatsapp = t.whatsapp.trim();
             if (Number.isInteger(t.holdHours) && t.holdHours >= 0 && t.holdHours <= 720) holdHours = t.holdHours;
             if (typeof t.bookedTemplate === 'string' && /^template_[A-Za-z0-9_]+$/.test(t.bookedTemplate.trim())) bookedTemplateId = t.bookedTemplate.trim();
-            applyLocation(t); updateFabs(); renderReviews(st.reviews); renderFaq(st.faq); setTimeout(() => applyJsonLd(t), 0);
+            applyLocation(t); updateFabs();
+            seasons = (Array.isArray(st.seasons) ? st.seasons : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.from) && /^\d{4}-\d{2}-\d{2}$/.test(x.to) && x.from <= x.to && Number.isInteger(x.pct) && x.pct >= -50 && x.pct <= 300).slice(0, 6).map(x => ({ name: String(x.name || '').slice(0, 30), from: x.from, to: x.to, pct: x.pct }));
+            calculateTotal(); renderReviews(st.reviews); renderFaq(st.faq); setTimeout(() => applyJsonLd(t), 0);
             const phone = (t.phone || '').trim(), mail = (t.email || '').trim();
             if (phone || mail) {
                 const p = phone || '0923884325', m = mail || 'zwakhlyf@gmail.com';
