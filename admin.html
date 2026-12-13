@@ -112,7 +112,7 @@ button.warn{background:#b8741a}
       <div id="bkMsg"></div>
       <div class="filters">
         <input id="fText" type="search" placeholder="بحث بالاسم أو الهاتف أو رقم الحجز">
-        <div class="row2" style="margin-top:8px"><select id="fStatus"><option value="">كل الحالات</option><option value="pending">بانتظار التأكيد</option><option value="stale">انتهت مهلتها</option><option value="confirmed">مؤكد</option><option value="cancelled">ملغي</option></select><select id="fRoom"></select></div>
+        <div class="row2" style="margin-top:8px"><select id="fStatus"><option value="">كل الحالات</option><option value="pending">بانتظار التأكيد</option><option value="stale">انتهت مهلتها</option><option value="confirmed">مؤكد</option><option value="cancelled">ملغي</option><option value="req">فيها طلب من الزبون</option></select><select id="fRoom"></select></div>
       </div>
       <div class="table-wrap"><table>
         <thead><tr><th>الاسم</th><th>الهاتف</th><th>الغرفة</th><th>الوصول</th><th>المغادرة</th><th>الضيوف</th><th>الإجمالي</th><th>الحالة</th><th>إجراء</th></tr></thead>
@@ -129,6 +129,12 @@ button.warn{background:#b8741a}
       <p class="hint">للصور: ضع رابط صورة مباشر يبدأ بـ https وينتهي غالباً بـ .jpg أو .png. لو الخانة فاضية تبقى الصورة الحالية.</p>
       <div id="roomsMsg"></div>
       <button class="save" id="saveRooms" type="button">حفظ الغرف</button>
+      <h2 style="margin-top:28px">مواسم الأسعار</h2>
+      <p class="hint">تغيّر سعر الليلة بنسبة مئوية حسب تاريخ وصول الزبون. اكتب +20 لزيادة 20% (مثل العيد والصيف) أو -10 لخصم 10%. إذا تداخلت مواسم يُطبَّق أولها في القائمة. حتى 6 مواسم.</p>
+      <div id="seasonsForm"></div>
+      <button id="addSeason" type="button" style="margin-bottom:10px">+ إضافة موسم</button>
+      <div id="seasonsMsg"></div>
+      <button class="save" id="saveSeasons" type="button">حفظ المواسم</button>
     </section>
 
     <section id="tab-calendar" class="card hidden">
@@ -244,6 +250,8 @@ const firebaseConfig = {
         measurementId: "G-2DCQWE5YND"
     };
 const app = initializeApp(firebaseConfig);
+const APP_CHECK_SITE_KEY = ''; // مفتاح reCAPTCHA v3 للحماية (App Check). اتركه فارغاً حتى تفعّله من Firebase.
+if (APP_CHECK_SITE_KEY) { try { const ac = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app-check.js'); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check failed', e); } }
 const db = initializeFirestore(app, { experimentalForceLongPolling: true, useFetchStreams: false }, 'default');
 const auth = getAuth(app);
 const EMAILJS_PUBLIC_KEY = 'ecTgFPoFOWs4aiiHJ', EMAILJS_SERVICE_ID = 'service_mjp8qkf';
@@ -312,6 +320,7 @@ async function loadSettings() {
       colors: { ...DEFAULTS.colors, ...(d.colors || {}) },
       rooms,
       services: Array.isArray(d.services) && d.services.length ? d.services : DEFAULTS.services,
+      seasons: Array.isArray(d.seasons) ? d.seasons : [],
       extras: Array.isArray(d.extras) ? d.extras.filter(x => x && /^e[1-8]$/.test(x.id)) : [],
       reviews: Array.isArray(d.reviews) ? d.reviews : [], faq: Array.isArray(d.faq) ? d.faq : [],
       design: d.design && typeof d.design === 'object' ? d.design : {},
@@ -463,6 +472,9 @@ function renderTexts() {
   [['t-address', 'عنوان الفندق (يظهر في قسم الموقع)', 150, 'address'], ['t-mapsUrl', 'رابط الفندق على خرائط جوجل (https)', 500, 'mapsUrl'], ['t-checkInTime', 'وقت الدخول (مثل: من 2 ظهراً)', 30, 'checkInTime'], ['t-checkOutTime', 'وقت الخروج (مثل: حتى 12 ظهراً)', 30, 'checkOutTime']].forEach(([id, lt, mx, k]) => {
     const l = document.createElement('label'); l.textContent = lt; const i = document.createElement('input'); i.type = 'text'; i.id = id; i.maxLength = mx; i.value = settings.texts[k] || ''; box.appendChild(l); box.appendChild(i);
   });
+  const lcp = document.createElement('label'); lcp.textContent = 'سياسة الإلغاء (تظهر للزبون في صفحة إيصاله)';
+  const tcp = document.createElement('textarea'); tcp.id = 't-cancelPolicy'; tcp.maxLength = 500; tcp.style.minHeight = '70px'; tcp.value = settings.texts.cancelPolicy || ''; tcp.placeholder = 'مثال: إلغاء مجاني قبل 48 ساعة من الوصول، وبعدها تُحتسب ليلة واحدة.';
+  box.appendChild(lcp); box.appendChild(tcp);
   const l4 = document.createElement('label'); l4.textContent = 'مدة بقاء الحجز المؤقت بالساعات (0 = لا ينتهي)';
   const i4 = document.createElement('input'); i4.type = 'number'; i4.inputMode = 'numeric'; i4.min = '0'; i4.max = '720'; i4.id = 't-holdHours'; i4.value = Number.isInteger(settings.texts.holdHours) ? settings.texts.holdHours : 24;
   const h4 = document.createElement('p'); h4.className = 'hint'; h4.textContent = 'الحجز الذي لم تؤكده خلال هذه المدة يتوقف عن حجز الغرفة، فلا يبقى حجز وهمي يمنع غيره.';
@@ -511,7 +523,7 @@ $('saveTexts').addEventListener('click', () => {
   if (!Number.isInteger(hh) || hh < 0 || hh > 720) return say('textsMsg', 'مدة الحجز المؤقت من 0 إلى 720 ساعة.', false);
   texts.holdHours = hh;
   const mu = $('t-mapsUrl').value.trim(); if (mu && !URLRE.test(mu)) return say('textsMsg', 'رابط الخرائط لازم يبدأ بـ https.', false);
-  texts.address = $('t-address').value.trim(); texts.mapsUrl = mu; texts.checkInTime = $('t-checkInTime').value.trim(); texts.checkOutTime = $('t-checkOutTime').value.trim();
+  texts.cancelPolicy = $('t-cancelPolicy').value.trim().slice(0, 500); texts.address = $('t-address').value.trim(); texts.mapsUrl = mu; texts.checkInTime = $('t-checkInTime').value.trim(); texts.checkOutTime = $('t-checkOutTime').value.trim();
   collectServices();
   const services = settings.services.filter(s => s.title && s.text);
   if (!services.length) return say('textsMsg', 'أضف خدمة واحدة على الأقل.', false);
@@ -734,7 +746,7 @@ function setCurrency(c) {
 let pendingImport = null;
 function exportSettings() {
   const texts = { ...settings.texts }; delete texts.customerTemplate; delete texts.bookedTemplate;
-  const out = { format: 'hotel-site-settings', version: 1, texts, colors: settings.colors, rooms: settings.rooms.map(r => { const { isNew, ...rest } = r; return rest; }), services: settings.services, extras: settings.extras, reviews: settings.reviews, faq: settings.faq,
+  const out = { format: 'hotel-site-settings', version: 1, texts, colors: settings.colors, rooms: settings.rooms.map(r => { const { isNew, ...rest } = r; return rest; }), services: settings.services, extras: settings.extras, reviews: settings.reviews, faq: settings.faq, seasons: settings.seasons,
     design: normDesign(settings.design), currency: settings.currency, dialCode: settings.dialCode, phoneRegex: settings.phoneRegex, phoneHint: settings.phoneHint };
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'hotel-settings-' + localDate(0) + '.json';
@@ -749,7 +761,7 @@ function sanitizeImport(o) {
   TEXT_FIELDS.forEach(([k, , max]) => { texts[k] = str(ot[k], max) || settings.texts[k] || DEFAULTS.texts[k]; });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texts.email)) texts.email = settings.texts.email || DEFAULTS.texts.email;
   texts.whatsapp = str(ot.whatsapp, 25); texts.holdHours = isInt(ot.holdHours, 0, 720) ? ot.holdHours : 24;
-  texts.address = str(ot.address, 150); texts.mapsUrl = URLRE.test(str(ot.mapsUrl, 500)) ? str(ot.mapsUrl, 500) : ''; texts.checkInTime = str(ot.checkInTime, 30); texts.checkOutTime = str(ot.checkOutTime, 30);
+  texts.cancelPolicy = str(ot.cancelPolicy, 500); texts.address = str(ot.address, 150); texts.mapsUrl = URLRE.test(str(ot.mapsUrl, 500)) ? str(ot.mapsUrl, 500) : ''; texts.checkInTime = str(ot.checkInTime, 30); texts.checkOutTime = str(ot.checkOutTime, 30);
   const colors = {}; ['c1', 'c2', 'c3', 'cp'].forEach(k => { colors[k] = HEX.test((o.colors || {})[k]) ? o.colors[k] : DEFAULTS.colors[k]; });
   if (!Array.isArray(o.rooms) || !o.rooms.length) return { error: 'الملف لا يحتوي غرفاً.' };
   const seen = new Set(), rooms = [];
@@ -772,13 +784,14 @@ function sanitizeImport(o) {
   }
   const reviews = (Array.isArray(o.reviews) ? o.reviews : []).slice(0, 8).map(x => ({ name: str(x && x.name, 40), text: str(x && x.text, 200), stars: isInt(x && x.stars, 1, 5) ? x.stars : 5 })).filter(x => x.name && x.text);
   const faq = (Array.isArray(o.faq) ? o.faq : []).slice(0, 10).map(x => ({ q: str(x && x.q, 100), a: str(x && x.a, 300) })).filter(x => x.q && x.a);
+  const seasons = (Array.isArray(o.seasons) ? o.seasons : []).slice(0, 6).map(x => ({ name: str(x && x.name, 30), from: str(x && x.from, 10), to: str(x && x.to, 10), pct: x && x.pct })).filter(x => x.name && DATE_RE.test(x.from) && DATE_RE.test(x.to) && x.from <= x.to && isInt(x.pct, -50, 300));
   const d = normDesign(o.design);
   if (d.logoUrl && !URLRE.test(d.logoUrl)) d.logoUrl = ''; if (d.heroUrl && !URLRE.test(d.heroUrl)) d.heroUrl = '';
   let currency = str(o.currency, 8); if (!currency || (currency.includes('د.ل') && currency !== 'د.ل')) currency = 'د.ل';
   const dialCode = /^\d{1,4}$/.test(String(o.dialCode)) ? String(o.dialCode) : '218';
   const phoneRegex = validPhoneRegex(o.phoneRegex) ? o.phoneRegex : DEFAULT_PHONE_RE;
   const phoneHint = str(o.phoneHint, 20) || '09XXXXXXXX';
-  return { clean: { texts, colors, rooms, services: services.length ? services : DEFAULTS.services, extras, reviews, faq, design: d, currency, dialCode, phoneRegex, phoneHint } };
+  return { clean: { texts, colors, rooms, services: services.length ? services : DEFAULTS.services, extras, reviews, faq, seasons, design: d, currency, dialCode, phoneRegex, phoneHint } };
 }
 $('exportSettings').addEventListener('click', exportSettings);
 $('importFile').addEventListener('change', async (e) => {
@@ -793,7 +806,7 @@ $('importFile').addEventListener('change', async (e) => {
 $('importApply').addEventListener('click', async () => {
   if (!pendingImport) return; const c = pendingImport; const btn = $('importApply'); btn.disabled = true;
   const texts = { ...c.texts, customerTemplate: settings.texts.customerTemplate || '', bookedTemplate: settings.texts.bookedTemplate || '' };
-  const full = { texts, colors: c.colors, rooms: c.rooms, roomsMap: roomsMapOf(c.rooms), services: c.services, extras: c.extras, extrasMap: extrasMapOf(c.extras), reviews: c.reviews, faq: c.faq,
+  const full = { texts, colors: c.colors, rooms: c.rooms, roomsMap: roomsMapOf(c.rooms), services: c.services, extras: c.extras, extrasMap: extrasMapOf(c.extras), reviews: c.reviews, faq: c.faq, seasons: c.seasons, seasonsMap: seasonsMapOf(c.seasons),
     design: c.design, currency: c.currency, dialCode: c.dialCode, phoneRegex: c.phoneRegex, phoneHint: c.phoneHint };
   try {
     await withTimeout(setDoc(doc(db, 'settings', 'site'), full));
@@ -892,6 +905,7 @@ async function loadBookings() {
     bookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     bookings.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     try { const ns = await withTimeout(getDocs(collection(db, 'bookingNotes')), 15000); notes = {}; ns.docs.forEach(d => { notes[d.id] = d.data(); }); } catch (_) {}
+    try { const rs = await withTimeout(getDocs(collection(db, 'cancelRequests')), 15000); reqs = {}; rs.docs.forEach(d => { reqs[d.id] = d.data(); }); } catch (_) {}
     bookingsLoaded = true; lastSeen = maxCreated(); checkBackup();
     renderBookings();
   } catch (err) {
@@ -936,6 +950,8 @@ function renderBookings() {
     const nt = notes[b.id];
     if (nt && ((nt.deposit || 0) > 0 || nt.note || nt.roomNumber)) { const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:#5b6478;white-space:normal'; sm.textContent = (nt.roomNumber ? '🚪 غرفة ' + nt.roomNumber + '. ' : '') + ((nt.deposit || 0) > 0 ? '💰 دفعة ' + nt.deposit + ' د.ل، متبقي ' + Math.max(0, (b.total || 0) - nt.deposit) + ' د.ل. ' : '') + (nt.note ? '📝 ' + nt.note : ''); tr.firstChild.appendChild(sm); }
     if (b.source) { const s2 = document.createElement('small'); s2.style.cssText = 'display:block;color:#8a6d00'; s2.textContent = '🔗 ' + b.source; tr.firstChild.appendChild(s2); }
+    const rq = reqs[b.id];
+    if (rq) { const s3 = document.createElement('small'); s3.style.cssText = 'display:block;white-space:normal;color:' + (rq.handled ? '#1f5a38' : '#a83232') + ';font-weight:700'; s3.textContent = (rq.handled ? '✔ ' : '📩 ') + (rq.type === 'cancel' ? 'طلب إلغاء' : 'طلب تعديل') + (rq.note ? ': ' + rq.note : ''); tr.firstChild.appendChild(s3); }
     const st = document.createElement('td'); const bd = document.createElement('span');
     const kind = b.status === 'confirmed' ? ['confirmed', 'مؤكد'] : b.status === 'cancelled' ? ['cancelled', 'ملغي'] : isStale(b) ? ['stale', 'انتهت مهلة التأكيد'] : ['pending', 'بانتظار التأكيد'];
     bd.className = 'badge ' + kind[0]; bd.textContent = kind[1]; st.appendChild(bd); tr.appendChild(st);
@@ -955,6 +971,7 @@ function renderBookings() {
     } else {
       const c1 = mkBtn('استعادة'); c1.addEventListener('click', () => setStatus(b, 'pending')); ac.appendChild(c1);
     }
+    if (rq && !rq.handled) { const hb = mkBtn('تمت معالجة الطلب'); hb.addEventListener('click', async () => { hb.disabled = true; try { await withTimeout(updateDoc(doc(db, 'cancelRequests', b.id), { handled: true, handledAt: new Date().toISOString() })); rq.handled = true; renderBookings(); logAction('معالجة طلب زبون', b, rq.type); } catch (e) { say('bkMsg', 'تعذر: ' + errText(e), false); hb.disabled = false; } }); ac.appendChild(hb); }
     const ed = mkBtn('تعديل', 'gray'); ed.addEventListener('click', () => openEdit(b)); ac.appendChild(ed);
     const call = document.createElement('a'); call.href = 'tel:' + String(b.phone || '').replace(/[^\d+]/g, ''); call.appendChild(mkBtn('اتصال', 'gray')); ac.appendChild(call);
     const del = mkBtn('حذف', 'danger');
@@ -1041,7 +1058,7 @@ function nightsOf(a, b) { return Math.round((utcMs(b) - utcMs(a)) / 86400000); }
 function manualCalc() {
   const r = settings.rooms.find(x => x.key === $('m-room').value), ci = $('m-in').value, co = $('m-out').value;
   if (!r || !ci || !co || co <= ci) return { nights: 0, total: 0, base: 0, extrasTotal: 0, ids: [], nightIds: [], text: '', room: r };
-  const nights = nightsOf(ci, co);
+  const nights = nightsOf(ci, co); const eff = effPriceA(r.price, ci);
   const modeOf = (x) => {
     if (x.per !== 'choice') return x.per;
     const cb = document.querySelector('#m-extras input[type=checkbox][value="' + x.id + '"]');
@@ -1051,7 +1068,7 @@ function manualCalc() {
   const picked = [...document.querySelectorAll('#m-extras input[type=checkbox]:checked')].map(i => settings.extras.find(x => x.id === i.value)).filter(Boolean);
   const extrasTotal = picked.reduce((sum, x) => sum + (modeOf(x) === 'night' ? x.price * nights : x.price), 0);
   const text = picked.map(x => x.name + (modeOf(x) === 'night' ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
-  return { nights, base: nights * r.price, extrasTotal, total: nights * r.price + extrasTotal, ids: picked.map(x => x.id), nightIds: picked.filter(x => x.per === 'choice' && modeOf(x) === 'night').map(x => x.id), text, room: r };
+  return { nights, price: eff, base: nights * eff, extrasTotal, total: nights * eff + extrasTotal, ids: picked.map(x => x.id), nightIds: picked.filter(x => x.per === 'choice' && modeOf(x) === 'night').map(x => x.id), text, room: r };
 }
 function renderManual() {
   const f = $('manualForm'); f.textContent = '';
@@ -1111,7 +1128,7 @@ async function saveManual() {
     if (!bookingsLoaded) await loadBookings();
     const used = occupying(c.room.key, ci, co);
     if (used >= c.room.inventory) { say('manualMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ.', false); btn.disabled = false; return; }
-    const payload = { name, email, phone, roomType: c.room.key, guests: String(guests), checkin: ci, checkout: co, nights: c.nights, pricePerNight: c.room.price,
+    const payload = { name, email, phone, roomType: c.room.key, guests: String(guests), checkin: ci, checkout: co, nights: c.nights, pricePerNight: c.price,
       total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, extrasNights: c.nightIds, createdAt: new Date().toISOString(), status: 'pending' };
     const ref = await withTimeout(addDoc(collection(db, 'bookings'), payload));
     await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: 'pending', createdAt: payload.createdAt }));
@@ -1176,12 +1193,13 @@ $('saveTeam').addEventListener('click', async () => {
 });
 
 /* ---------- ملخص اليوم، البحث، وتنبيه الحجز الجديد ---------- */
-let lastSeen = '', newCount = 0, notes = {}, blocks = [], editing = null;
+let lastSeen = '', newCount = 0, notes = {}, blocks = [], editing = null, reqs = {};
 function maxCreated() { return bookings.reduce((m, b) => (b.createdAt && b.createdAt > m ? b.createdAt : m), '') || new Date().toISOString(); }
 function filteredBookings() {
   const t = ($('fText').value || '').trim().toLowerCase(), st = $('fStatus').value, rm = $('fRoom').value;
   return bookings.filter(b => {
     if (rm && b.roomType !== rm) return false;
+    if (st === 'req' && !(reqs[b.id] && !reqs[b.id].handled)) return false;
     if (st === 'stale' && !isStale(b)) return false;
     if (st === 'pending' && (b.status !== 'pending' || isStale(b))) return false;
     if ((st === 'confirmed' || st === 'cancelled') && b.status !== st) return false;
@@ -1204,7 +1222,7 @@ function renderSummary() {
   const items = [
     ['وصول اليوم', live.filter(x => x.checkin === today).length], ['مغادرة اليوم', live.filter(x => x.checkout === today).length],
     ['الإشغال الآن', occ + ' من ' + rooms + ' (' + Math.round(occ * 100 / rooms) + '%)'],
-    ['بانتظار التأكيد', bookings.filter(x => x.status === 'pending' && !isStale(x)).length], ['إيراد هذا الشهر', rev + ' د.ل']
+    ['بانتظار التأكيد', bookings.filter(x => x.status === 'pending' && !isStale(x)).length], ['إيراد هذا الشهر', rev + ' د.ل'], ['طلبات الزبائن', Object.keys(reqs).filter(k => !reqs[k].handled).length]
   ];
   const box = $('summary'); box.textContent = '';
   items.forEach(([l, v]) => { const d = document.createElement('div'); d.className = 'sumbox'; const b = document.createElement('b'); b.textContent = String(v); d.appendChild(b); d.appendChild(document.createTextNode(l)); box.appendChild(d); });
@@ -1222,6 +1240,16 @@ async function pollBookings() {
   } catch (_) {}
 }
 setInterval(pollBookings, 60000);
+async function pollRequests() {
+  if (document.hidden || !auth.currentUser || !bookingsLoaded) return;
+  try {
+    const rs = await withTimeout(getDocs(collection(db, 'cancelRequests')), 15000); const before = Object.keys(reqs).filter(k => !reqs[k].handled).length;
+    reqs = {}; rs.docs.forEach(d => { reqs[d.id] = d.data(); });
+    const after = Object.keys(reqs).filter(k => !reqs[k].handled).length;
+    if (after > before) { renderBookings(); say('bkMsg', '📩 وصل طلب جديد من زبون (إلغاء أو تعديل).', true); }
+  } catch (_) {}
+}
+setInterval(pollRequests, 75000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { newCount = 0; document.title = 'لوحة إدارة Hotel Moez'; pollBookings(); } });
 
 /* ---------- تقويم الإشغال، الإغلاق، وتعديل الحجز ---------- */
@@ -1325,7 +1353,7 @@ async function saveEdit() {
   const nights = nightsOf(ci, co); if (nights > 60) return err('أقصى مدة 60 ليلة.');
   if (!Number.isInteger(guests) || guests < 1 || guests > r.maxGuests) return err('عدد الضيوف من 1 إلى ' + r.maxGuests + ' لهذه الغرفة.');
   if (holdsRoom(b) && occupying(roomKey, ci, co, b.id) >= r.inventory) return err('لا توجد غرفة متاحة من هذا النوع في هذه التواريخ.');
-  const pricePerNight = roomKey === b.roomType ? b.pricePerNight : r.price;
+  const pricePerNight = (roomKey === b.roomType && ci === b.checkin) ? b.pricePerNight : effPriceA(r.price, ci);
   let extrasTotal = b.extrasTotal || 0, extrasText = b.extrasText || '';
   const ids = Array.isArray(b.extras) ? b.extras : [], night = Array.isArray(b.extrasNights) ? b.extrasNights : [];
   if (ids.length && ids.every(id => settings.extras.some(x => x.id === id))) {
@@ -1452,7 +1480,48 @@ $('auditLoad').addEventListener('click', async () => {
   catch (e) { box.textContent = 'تعذر التحميل: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'; }
 });
 
-function renderAll() { renderRooms(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); drawQr(); }
+/* ---------- مواسم الأسعار ---------- */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function seasonsMapOf(list) { const m = {}; list.forEach((x, i) => { m['s' + (i + 1)] = { from: x.from, to: x.to, pct: x.pct }; }); return m; }
+function effPriceA(base, ci) { let pct = 0; if (ci) for (const x of settings.seasons) { if (ci >= x.from && ci <= x.to) { pct = x.pct; break; } } return Math.round(base * (100 + pct) / 100); }
+function renderSeasons() {
+  const box = $('seasonsForm'); box.textContent = '';
+  if (!settings.seasons.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'ما أضفت مواسم. الأسعار ثابتة على مدار السنة.'; box.appendChild(p); }
+  settings.seasons.forEach((x, i) => {
+    const row = document.createElement('div'); row.className = 'service-row season-row';
+    row.appendChild(orderRow(i, settings.seasons.length, (v) => { settings.seasons = collectSeasons(false).list; reorder(settings.seasons, i, v); renderSeasons(); say('seasonsMsg', 'تم تغيير الترتيب. اضغط "حفظ المواسم" لتثبيته.', true); }));
+    const n = document.createElement('input'); n.type = 'text'; n.className = 's-name'; n.maxLength = 30; n.placeholder = 'اسم الموسم (مثل: عيد الفطر)'; n.value = x.name || '';
+    const g = document.createElement('div'); g.className = 'row2'; g.style.marginTop = '8px';
+    const f = document.createElement('input'); f.type = 'date'; f.className = 's-from'; f.value = x.from || ''; const t = document.createElement('input'); t.type = 'date'; t.className = 's-to'; t.value = x.to || '';
+    g.appendChild(f); g.appendChild(t);
+    const lb = document.createElement('label'); lb.textContent = 'النسبة % (مثل 20 أو -10)';
+    const pc = document.createElement('input'); pc.type = 'number'; pc.className = 's-pct'; pc.inputMode = 'numeric'; pc.min = '-50'; pc.max = '300'; pc.value = x.pct == null ? '' : x.pct;
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'حذف الموسم'; del.style.marginTop = '8px';
+    del.addEventListener('click', () => { settings.seasons = collectSeasons(false).list; settings.seasons.splice(i, 1); renderSeasons(); });
+    row.appendChild(n); row.appendChild(g); row.appendChild(lb); row.appendChild(pc); row.appendChild(del); box.appendChild(row);
+  });
+}
+function collectSeasons(strict) {
+  const list = [];
+  for (const r of document.querySelectorAll('#seasonsForm .season-row')) {
+    const o = { name: r.querySelector('.s-name').value.trim(), from: r.querySelector('.s-from').value, to: r.querySelector('.s-to').value, pct: Number(r.querySelector('.s-pct').value) };
+    if (strict) {
+      if (o.name.length < 2 || o.name.length > 30) return { error: 'اسم الموسم من 2 إلى 30 حرفاً.' };
+      if (!DATE_RE.test(o.from) || !DATE_RE.test(o.to) || o.from > o.to) return { error: 'تواريخ غير صحيحة في الموسم: ' + o.name };
+      if (!Number.isInteger(o.pct) || o.pct < -50 || o.pct > 300) return { error: 'النسبة لازم تكون رقماً صحيحاً من -50 إلى 300 في: ' + o.name };
+    }
+    list.push(o);
+  }
+  return { list };
+}
+$('addSeason').addEventListener('click', () => { settings.seasons = collectSeasons(false).list; if (settings.seasons.length >= 6) return say('seasonsMsg', 'الحد الأقصى 6 مواسم.', false); settings.seasons.push({ name: '', from: '', to: '', pct: 20 }); renderSeasons(); say('seasonsMsg', ''); });
+$('saveSeasons').addEventListener('click', async () => {
+  const c = collectSeasons(true); if (c.error) return say('seasonsMsg', c.error, false);
+  const ok = await saveSection({ seasons: c.list, seasonsMap: seasonsMapOf(c.list) }, 'seasonsMsg', 'saveSeasons');
+  if (ok) settings.seasons = c.list;
+});
+
+function renderAll() { renderRooms(); renderSeasons(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); drawQr(); }
 </script>
 </body>
 </html>
