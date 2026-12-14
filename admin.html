@@ -109,6 +109,7 @@ button.warn{background:#b8741a}
       </details>
       <p class="hint" style="margin-bottom:10px">نصيحة: لا تؤكد الحجز قبل أن يراسلك الزبون عبر واتساب، فهذا يثبت أن رقمه حقيقي. علامة ⚠️ بجانب الاسم تعني أن الرقم أو البريد يبدو وهمياً.</p>
       <div id="editBox" class="avail-box hidden"></div>
+      <div id="payBox" class="avail-box hidden"></div>
       <div id="bkMsg"></div>
       <div class="filters">
         <input id="fText" type="search" placeholder="بحث بالاسم أو الهاتف أو رقم الحجز">
@@ -149,6 +150,12 @@ button.warn{background:#b8741a}
         <div id="dailyLists"></div>
         <button id="dailyPrint" type="button" class="gray" style="margin-top:8px">طباعة القوائم</button>
       </details>
+      <details class="avail-box" open style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:700;color:#1a2a6c">💵 إيراد اليوم حسب الموظف</summary>
+        <label for="revDate">التاريخ</label><input type="date" id="revDate">
+        <div id="revBox" class="rep"></div>
+        <button id="revPrint" type="button" class="gray" style="margin-top:8px">طباعة إيراد اليوم</button>
+      </details>
       <h2 style="margin-top:24px">إغلاق تواريخ (صيانة أو حجز خاص)</h2>
       <div id="blockForm"></div>
       <div id="blockMsg"></div>
@@ -187,6 +194,8 @@ button.warn{background:#b8741a}
       <h2>التقرير الشهري</h2>
       <label for="repMonth">الشهر (حسب تاريخ الوصول)</label><input type="month" id="repMonth">
       <div id="repBox" class="rep" style="margin-top:10px"></div>
+      <button id="repPayLoad" type="button" style="margin-top:8px">عرض إيراد الموظفين لهذا الشهر</button>
+      <div id="repPay" class="rep" style="margin-top:8px"></div>
       <button id="repPrint" type="button" class="gray" style="margin-top:8px">طباعة / حفظ PDF</button>
       <h2 style="margin-top:26px">روابط الحملات (مصدر الحجز)</h2>
       <p class="hint">اكتب اسم مصدر مثل instagram، فيظهر رابط خاص تضعه في الإعلان. الحجوزات القادمة منه تظهر مصدرها في الجدول والتقرير.</p>
@@ -209,8 +218,10 @@ button.warn{background:#b8741a}
     <section id="tab-team" class="card hidden">
       <h2>فريق الاستقبال</h2>
       <p class="hint">موظف الاستقبال يدخل لوحة الإدارة ويرى الحجوزات والتقويم، ويؤكد ويعدّل ويضيف حجوزات ويغلق تواريخ. ولا يقدر على الأسعار والغرف والتصميم والنصوص ولا على حذف الحجوزات.</p>
-      <label for="staffEmails">بريد موظفي الاستقبال (بريد في كل سطر، حتى 10)</label>
-      <textarea id="staffEmails" style="min-height:110px;direction:ltr;text-align:left" placeholder="staff@gmail.com"></textarea>
+      <label for="ownerName">اسمك (يظهر على الإيرادات التي تسجلها أنت)</label>
+      <input id="ownerName" type="text" maxlength="40">
+      <label for="staffEmails">موظفو الاستقبال (سطر لكل موظف: البريد | الاسم، حتى 10)</label>
+      <textarea id="staffEmails" style="min-height:110px;direction:ltr;text-align:left" placeholder="staff@gmail.com | محمد"></textarea>
       <div id="teamMsg"></div>
       <button class="save" id="saveTeam" type="button">حفظ الفريق</button>
       <h3 style="margin-top:18px;color:#1a2a6c">خطوات إضافة موظف</h3>
@@ -237,7 +248,7 @@ button.warn{background:#b8741a}
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { initializeFirestore, collection, getDocs, getDoc, doc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, collection, getDocs, getDoc, doc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
 const firebaseConfig = {
@@ -295,7 +306,7 @@ onAuthStateChanged(auth, async (user) => {
   $('loginCard').classList.toggle('hidden', !!user);
   $('app').classList.toggle('hidden', !user);
   $('logoutBtn').classList.toggle('hidden', !user);
-  if (user) { await detectRole(); await loadSettings(); renderAll(); applyRole(); loadBookings(); loadBlocks(); }
+  if (user) { await detectRole(); await loadNames(); await loadSettings(); renderAll(); applyRole(); loadBookings(); loadBlocks(); }
 });
 
 /* ---------- التبويبات ---------- */
@@ -972,6 +983,7 @@ function renderBookings() {
       const c1 = mkBtn('استعادة'); c1.addEventListener('click', () => setStatus(b, 'pending')); ac.appendChild(c1);
     }
     if (rq && !rq.handled) { const hb = mkBtn('تمت معالجة الطلب'); hb.addEventListener('click', async () => { hb.disabled = true; try { await withTimeout(updateDoc(doc(db, 'cancelRequests', b.id), { handled: true, handledAt: new Date().toISOString() })); rq.handled = true; renderBookings(); logAction('معالجة طلب زبون', b, rq.type); } catch (e) { say('bkMsg', 'تعذر: ' + errText(e), false); hb.disabled = false; } }); ac.appendChild(hb); }
+    const pay = mkBtn('💵 دفعة'); pay.addEventListener('click', () => openPay(b)); ac.appendChild(pay);
     const ed = mkBtn('تعديل', 'gray'); ed.addEventListener('click', () => openEdit(b)); ac.appendChild(ed);
     const call = document.createElement('a'); call.href = 'tel:' + String(b.phone || '').replace(/[^\d+]/g, ''); call.appendChild(mkBtn('اتصال', 'gray')); ac.appendChild(call);
     const del = mkBtn('حذف', 'danger');
@@ -1101,6 +1113,7 @@ function renderManual() {
   });
   if (act.length) { const l = document.createElement('label'); l.textContent = 'خدمات إضافية'; f.appendChild(l); }
   f.appendChild(ex);
+  const payIn = document.createElement('input'); payIn.type = 'number'; payIn.id = 'm-pay'; payIn.min = '0'; payIn.inputMode = 'numeric'; add('دفعة مستلمة الآن بالدينار (اختياري)', payIn);
   const tot = document.createElement('div'); tot.id = 'm-total'; tot.style.cssText = 'margin:12px 0;font-weight:700;color:#8f3439'; f.appendChild(tot);
   const lc = document.createElement('label'); lc.style.cssText = 'display:flex;align-items:center;gap:8px';
   const cc = document.createElement('input'); cc.type = 'checkbox'; cc.id = 'm-confirm'; cc.checked = true; cc.style.cssText = 'width:20px;height:20px';
@@ -1123,6 +1136,8 @@ async function saveManual() {
   if (!ci || !co || co <= ci || !c.nights) return say('manualMsg', 'اختر تاريخ وصول ومغادرة صحيحين.', false);
   if (ci < localDate(-1)) return say('manualMsg', 'تاريخ الوصول في الماضي.', false);
   if (c.nights > 60) return say('manualMsg', 'أقصى مدة 60 ليلة.', false);
+  const payAmt = Number($('m-pay').value || 0);
+  if (!Number.isInteger(payAmt) || payAmt < 0 || payAmt > c.total) return say('manualMsg', 'الدفعة لازم تكون رقماً بين 0 وإجمالي الحجز.', false);
   btn.disabled = true; say('manualMsg', '');
   try {
     if (!bookingsLoaded) await loadBookings();
@@ -1139,6 +1154,7 @@ async function saveManual() {
       b.status = 'confirmed';
     }
     bookings.unshift(b); renderBookings(); logAction('حجز يدوي', b, b.roomType + ' ' + b.checkin);
+    if (payAmt > 0) { try { await recordPayment(b, payAmt, 'payment', 'cash', 'عند الحجز اليدوي'); renderBookings(); renderRevenue(); } catch (_) { say('manualMsg', 'حُفظ الحجز لكن تعذر تسجيل الدفعة.', false); } }
     say('manualMsg', 'تم حفظ الحجز' + (b.status === 'confirmed' ? ' وتأكيده' : '') + '. تقدر تطبع الإيصال أو ترسل واتساب من الجدول.', true);
     if (b.status === 'confirmed' && email) afterConfirm(b);
     $('m-name').value = ''; $('m-phone').value = ''; $('m-email').value = '';
@@ -1162,7 +1178,10 @@ function exportCsv() {
 $('exportBk').addEventListener('click', exportCsv);
 
 /* ---------- الصلاحيات: مالك واستقبال ---------- */
-let role = 'owner', staffList = [];
+let role = 'owner', staffList = [], staffNames = {};
+const displayName = (email) => staffNames[email] || String(email || '').split('@')[0];
+const teamText = () => staffList.map(e => e + (staffNames[e] ? ' | ' + staffNames[e] : '')).join('\n');
+async function loadNames() { try { const s = await withTimeout(getDoc(doc(db, 'config', 'names')), 10000); staffNames = (s.exists() && s.data().names) || {}; } catch (_) {} }
 const OWNER_ONLY_TABS = ['rooms', 'extras', 'texts', 'design', 'team', 'reports'];
 async function detectRole() {
   try {
@@ -1179,16 +1198,23 @@ function applyRole() {
     ['bookings', 'calendar'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== 'bookings'));
   }
   $('roleBadge').textContent = role === 'owner' ? '👑 مالك' : '👤 استقبال';
-  $('staffEmails').value = staffList.join('\n');
+  $('staffEmails').value = teamText(); $('ownerName').value = role === 'owner' && auth.currentUser ? (staffNames[auth.currentUser.email] || '') : '';
 }
 $('saveTeam').addEventListener('click', async () => {
-  const list = [...new Set($('staffEmails').value.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean))];
-  if (list.length > 10) return say('teamMsg', 'الحد الأقصى 10 موظفين.', false);
-  const bad = list.find(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) || x.length > 100);
-  if (bad) return say('teamMsg', 'بريد غير صالح: ' + bad, false);
+  const lines = $('staffEmails').value.split('\n').map(x => x.trim()).filter(Boolean), emails = [], names = {};
+  for (const ln of lines) {
+    const parts = ln.split('|'), em = parts[0].trim().toLowerCase(), nm = (parts[1] || '').trim().slice(0, 40);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || em.length > 100) return say('teamMsg', 'بريد غير صالح: ' + em, false);
+    if (!emails.includes(em)) { emails.push(em); if (nm) names[em] = nm; }
+  }
+  if (emails.length > 10) return say('teamMsg', 'الحد الأقصى 10 موظفين.', false);
+  const mine = String((auth.currentUser && auth.currentUser.email) || '').toLowerCase(), on = $('ownerName').value.trim().slice(0, 40); if (on && mine) names[mine] = on;
   const btn = $('saveTeam'); btn.disabled = true; say('teamMsg', '');
-  try { await withTimeout(setDoc(doc(db, 'config', 'staff'), { receptionEmails: list, updatedAt: new Date().toISOString() })); staffList = list; $('staffEmails').value = list.join('\n'); say('teamMsg', 'تم حفظ الفريق. يدخل الموظف من نفس رابط اللوحة ببريده وكلمة مروره.', true); }
-  catch (err) { say('teamMsg', 'تعذر الحفظ: ' + errText(err) + ' (تأكد من نشر القواعد الجديدة).', false); }
+  try {
+    await withTimeout(setDoc(doc(db, 'config', 'staff'), { receptionEmails: emails, updatedAt: new Date().toISOString() }));
+    await withTimeout(setDoc(doc(db, 'config', 'names'), { names, updatedAt: new Date().toISOString() }));
+    staffList = emails; staffNames = names; $('staffEmails').value = teamText(); say('teamMsg', 'تم حفظ الفريق وأسماؤهم. يدخل الموظف من نفس رابط اللوحة ببريده وكلمة مروره.', true);
+  } catch (err) { say('teamMsg', 'تعذر الحفظ: ' + errText(err) + ' (تأكد من نشر القواعد الجديدة).', false); }
   finally { btn.disabled = false; }
 });
 
@@ -1335,7 +1361,7 @@ function openEdit(b) {
   add('تاريخ الوصول', mk('date', 'e-in', b.checkin)); add('تاريخ المغادرة', mk('date', 'e-out', b.checkout));
   add('عدد الضيوف', mk('number', 'e-guests', b.guests));
   const nt = notes[b.id] || {};
-  const dep = mk('number', 'e-dep', nt.deposit || 0); dep.min = '0'; dep.inputMode = 'numeric'; add('الدفعة المقدمة المستلمة (د.ل)', dep);
+  const pinfo = document.createElement('p'); pinfo.className = 'hint'; pinfo.textContent = 'المدفوع حتى الآن: ' + (nt.deposit || 0) + ' د.ل. تُسجَّل الدفعات من زر "💵 دفعة" في الحجز.'; box.appendChild(pinfo);
   const rno = mk('text', 'e-roomno', nt.roomNumber || ''); rno.maxLength = 10; add('رقم الغرفة الفعلي (مثل 205)', rno);
   const note = document.createElement('textarea'); note.id = 'e-note'; note.maxLength = 300; note.value = nt.note || ''; note.style.minHeight = '60px'; add('ملاحظة داخلية (لا تظهر للزبون)', note);
   const msg = document.createElement('div'); msg.id = 'editMsg'; box.appendChild(msg);
@@ -1345,7 +1371,7 @@ function openEdit(b) {
 }
 async function saveEdit() {
   const b = editing; if (!b) return;
-  const roomKey = $('e-room').value, ci = $('e-in').value, co = $('e-out').value, guests = Number($('e-guests').value), dep = Number($('e-dep').value || 0), note = $('e-note').value.trim().slice(0, 300), roomNumber = $('e-roomno').value.trim().slice(0, 10);
+  const roomKey = $('e-room').value, ci = $('e-in').value, co = $('e-out').value, guests = Number($('e-guests').value), dep = (notes[b.id] || {}).deposit || 0, note = $('e-note').value.trim().slice(0, 300), roomNumber = $('e-roomno').value.trim().slice(0, 10);
   const r = settings.rooms.find(x => x.key === roomKey);
   const err = (t) => say('editMsg', t, false);
   if (!r) return err('نوع الغرفة غير موجود في الإعدادات.');
@@ -1363,7 +1389,7 @@ async function saveEdit() {
     extrasText = picked.map(x => x.name + (perN(x) ? ' (' + x.price + ' د.ل × ' + nights + ' ليالي)' : ' (' + x.price + ' د.ل)')).join('، ');
   }
   const total = nights * pricePerNight + extrasTotal;
-  if (!Number.isInteger(dep) || dep < 0 || dep > total) return err('الدفعة لازم تكون بين 0 وإجمالي الحجز (' + total + ').');
+  if (!Number.isInteger(dep) || dep < 0 || dep > total) return err('المبلغ المدفوع (' + dep + ') أكبر من الإجمالي الجديد (' + total + '). سجّل استرداداً أولاً.');
   const patch = { roomType: roomKey, checkin: ci, checkout: co, nights, guests: String(guests), pricePerNight, extrasTotal, extrasText, total };
   try {
     await withTimeout(updateDoc(doc(db, 'bookings', b.id), patch));
@@ -1447,7 +1473,7 @@ function renderReport() {
 $('repMonth').value = localDate(0).slice(0, 7); $('repMonth').addEventListener('change', renderReport);
 $('repPrint').addEventListener('click', () => {
   const m = $('repMonth').value || localDate(0).slice(0, 7), P = reportParts(m);
-  printHtml('تقرير ' + m, '<h1>' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + ' — تقرير شهر ' + escapeHtml(m) + '</h1>' + tableHtml(['البند', 'القيمة'], P.summary.map(x => [x[0], String(x[1])])) + '<h2>حسب نوع الغرفة</h2>' + tableHtml(ROOM_HEAD, P.rooms) + '<h2>حسب مصدر الحجز</h2>' + tableHtml(SRC_HEAD, P.srcs));
+  printHtml('تقرير ' + m, '<h1>' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + ' — تقرير شهر ' + escapeHtml(m) + '</h1>' + tableHtml(['البند', 'القيمة'], P.summary.map(x => [x[0], String(x[1])])) + '<h2>حسب نوع الغرفة</h2>' + tableHtml(ROOM_HEAD, P.rooms) + '<h2>حسب مصدر الحجز</h2>' + tableHtml(SRC_HEAD, P.srcs) + (repPayList ? '<h2>إيراد الموظفين</h2>' + tableHtml(EMP_HEAD, empRows(sumPayments(repPayList))) : ''));
 });
 
 /* روابط الحملات و QR */
@@ -1521,7 +1547,78 @@ $('saveSeasons').addEventListener('click', async () => {
   if (ok) settings.seasons = c.list;
 });
 
-function renderAll() { renderRooms(); renderSeasons(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); drawQr(); }
+/* ---------- الإيرادات اليومية باسم الموظف ---------- */
+const METHODS = { cash: 'نقداً', transfer: 'تحويل', card: 'بطاقة', other: 'أخرى' };
+async function recordPayment(b, amount, kind, method, note) {
+  const email = (auth.currentUser && auth.currentUser.email) || '';
+  await withTimeout(addDoc(collection(db, 'payments'), { bookingId: String(b.id).slice(0, 30), guest: String(b.name || '').slice(0, 80), amount, kind, method, note: String(note || '').slice(0, 100), by: email, byName: displayName(email).slice(0, 40), at: serverTimestamp(), day: localDate(0) }));
+  const cur = (notes[b.id] || {}).deposit || 0, next = Math.max(0, cur + (kind === 'refund' ? -amount : amount));
+  await withTimeout(setDoc(doc(db, 'bookingNotes', b.id), { deposit: next, updatedAt: new Date().toISOString() }, { merge: true }));
+  notes[b.id] = Object.assign({}, notes[b.id], { deposit: next });
+  logAction(kind === 'refund' ? 'استرداد' : 'دفعة', b, amount + ' د.ل (' + METHODS[method] + ')');
+  return next;
+}
+function openPay(b) {
+  const box = $('payBox'); box.classList.remove('hidden'); box.textContent = '';
+  const paid = (notes[b.id] || {}).deposit || 0, remain = Math.max(0, (b.total || 0) - paid);
+  const h = document.createElement('h3'); h.textContent = 'تسجيل دفعة: ' + b.name; box.appendChild(h);
+  const info = document.createElement('p'); info.className = 'hint'; info.textContent = 'الإجمالي ' + (b.total || 0) + ' | المدفوع ' + paid + ' | المتبقي ' + remain + ' د.ل'; box.appendChild(info);
+  const add = (lt, el) => { const l = document.createElement('label'); l.textContent = lt; box.appendChild(l); box.appendChild(el); return el; };
+  const sel = (id, opts) => { const s = document.createElement('select'); s.id = id; opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); }); return s; };
+  add('نوع العملية', sel('p-kind', [['payment', 'استلام دفعة'], ['refund', 'استرداد للزبون']]));
+  const amt = document.createElement('input'); amt.type = 'number'; amt.id = 'p-amt'; amt.min = '1'; amt.inputMode = 'numeric'; amt.value = remain || ''; add('المبلغ (د.ل)', amt);
+  add('طريقة الدفع', sel('p-method', Object.keys(METHODS).map(k => [k, METHODS[k]])));
+  const note = document.createElement('input'); note.type = 'text'; note.id = 'p-note'; note.maxLength = 100; note.placeholder = 'مثال: دفعة مقدمة'; add('ملاحظة (اختياري)', note);
+  const msg = document.createElement('div'); msg.id = 'payMsg'; box.appendChild(msg);
+  const save = mkBtn('حفظ الدفعة', 'save'); save.style.marginTop = '10px';
+  save.addEventListener('click', async () => {
+    const kind = $('p-kind').value, amount = Number($('p-amt').value), method = $('p-method').value;
+    const err = (t) => say('payMsg', t, false);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) return err('اكتب مبلغاً صحيحاً (رقم كامل).');
+    if (kind === 'payment' && paid + amount > (b.total || 0)) return err('المبلغ أكبر من المتبقي (' + remain + ').');
+    if (kind === 'refund' && amount > paid) return err('الاسترداد أكبر من المدفوع (' + paid + ').');
+    save.disabled = true;
+    try { await recordPayment(b, amount, kind, method, $('p-note').value.trim()); box.classList.add('hidden'); renderBookings(); renderRevenue(); say('bkMsg', 'تم تسجيل العملية باسمك.', true); }
+    catch (e) { err('تعذر التسجيل: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'); save.disabled = false; }
+  });
+  const cancel = mkBtn('إغلاق', 'gray'); cancel.style.cssText = 'width:100%;margin-top:8px'; cancel.addEventListener('click', () => box.classList.add('hidden'));
+  box.appendChild(save); box.appendChild(cancel); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function fmtAt(at) { const d = at && at.toDate ? at.toDate() : new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }); }
+function sumPayments(list) {
+  const emp = {}; let net = 0;
+  list.forEach(x => { const k = x.byName || x.by, o = emp[k] || (emp[k] = { pay: 0, refund: 0, cash: 0, transfer: 0, card: 0, other: 0 }), sg = x.kind === 'refund' ? -1 : 1; if (sg > 0) o.pay += x.amount; else o.refund += x.amount; o[x.method] = (o[x.method] || 0) + sg * x.amount; net += sg * x.amount; });
+  return { emp, net };
+}
+const EMP_HEAD = ['الموظف', 'مستلم', 'مسترد', 'الصافي', 'نقداً', 'تحويل', 'بطاقة', 'أخرى'];
+function empRows(s) { return Object.keys(s.emp).map(k => { const o = s.emp[k]; return [k, o.pay, o.refund, o.pay - o.refund, o.cash, o.transfer, o.card, o.other].map(String); }); }
+async function fetchPayments(filters) {
+  const email = (auth.currentUser && auth.currentUser.email) || '', f = filters.slice(); if (role !== 'owner') f.push(where('by', '==', email));
+  const snap = await withTimeout(getDocs(query(collection(db, 'payments'), ...f)), 15000); return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+let revList = [];
+async function renderRevenue() {
+  const day = $('revDate').value || localDate(0), box = $('revBox'); box.textContent = 'جارٍ التحميل...';
+  try {
+    revList = await fetchPayments([where('day', '==', day)]); revList.sort((x, y) => String(fmtAt(x.at)).localeCompare(String(fmtAt(y.at))));
+    const s = sumPayments(revList); box.textContent = '';
+    const t = document.createElement('div'); t.className = 'sumgrid'; const d = document.createElement('div'); d.className = 'sumbox'; const b = document.createElement('b'); b.textContent = s.net + ' د.ل'; d.appendChild(b); d.appendChild(document.createTextNode(role === 'owner' ? 'صافي إيراد اليوم (كل الموظفين)' : 'صافي ما سجّلته اليوم')); t.appendChild(d); box.appendChild(t);
+    const w = document.createElement('div'); w.innerHTML = tableHtml(EMP_HEAD, empRows(s)) + '<h3>العمليات</h3>' + tableHtml(['الوقت', 'الموظف', 'الزبون', 'العملية', 'المبلغ', 'الطريقة'], revList.map(x => [fmtAt(x.at), x.byName || x.by, x.guest, x.kind === 'refund' ? 'استرداد' : 'دفعة', x.amount + ' د.ل', METHODS[x.method] || x.method])); box.appendChild(w);
+  } catch (e) { box.textContent = 'تعذر تحميل الإيراد: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'; }
+}
+$('revDate').value = localDate(0); $('revDate').addEventListener('change', renderRevenue);
+$('revPrint').addEventListener('click', () => {
+  const day = $('revDate').value || localDate(0), s = sumPayments(revList);
+  printHtml('إيراد يوم ' + day, '<h1>' + escapeHtml(settings.texts.hotelName || 'Hotel Moez') + ' — إيراد يوم ' + escapeHtml(day) + '</h1><p>الصافي: ' + s.net + ' د.ل</p>' + tableHtml(EMP_HEAD, empRows(s)) + '<h2>العمليات</h2>' + tableHtml(['الوقت', 'الموظف', 'الزبون', 'العملية', 'المبلغ', 'الطريقة'], revList.map(x => [fmtAt(x.at), x.byName || x.by, x.guest, x.kind === 'refund' ? 'استرداد' : 'دفعة', x.amount + ' د.ل', METHODS[x.method] || x.method])));
+});
+let repPayList = null;
+$('repPayLoad').addEventListener('click', async () => {
+  const m = $('repMonth').value || localDate(0).slice(0, 7), box = $('repPay'); box.textContent = 'جارٍ التحميل...';
+  try { repPayList = await fetchPayments([where('day', '>=', m + '-01'), where('day', '<=', m + '-31')]); const s = sumPayments(repPayList); box.innerHTML = '<h3>إيراد الموظفين لشهر ' + escapeHtml(m) + ' — الصافي ' + s.net + ' د.ل</h3>' + tableHtml(EMP_HEAD, empRows(s)); }
+  catch (e) { box.textContent = 'تعذر التحميل: ' + errText(e); }
+});
+
+function renderAll() { renderRooms(); renderSeasons(); renderExtras(); renderManual(); renderTexts(); renderDesign(); renderFilters(); renderBlockForm(); renderCalendar(); drawQr(); renderRevenue(); }
 </script>
 </body>
 </html>
