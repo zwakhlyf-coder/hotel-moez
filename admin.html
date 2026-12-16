@@ -60,6 +60,7 @@ td button{padding:6px 10px;font-size:.85rem;margin:2px}
 .filters{margin-bottom:10px}
 .cal{border-collapse:collapse;min-width:100%}.cal th,.cal td{border:1px solid #e1e5ee;padding:6px 4px;text-align:center;font-size:.8rem;white-space:nowrap}.cal th.rn{text-align:right;position:sticky;right:0;background:#f3f5fa;min-width:92px}.cal td{cursor:pointer;min-width:42px}.cal td.free{background:#d4edda}.cal td.part{background:#fff3cd}.cal td.full{background:#f8d7da}.cal td.sel{outline:3px solid #1a2a6c}
 .rep table{min-width:0}.rep h3{margin:12px 0 4px;color:#1a2a6c;font-size:1rem}
+.rep{overflow-x:auto}.row2>div{min-width:0}input[type=date]{min-width:0;max-width:100%}
 .tplbtn{background:#fff;color:#26324d;border:2px solid #dde2ef;padding:10px;text-align:center}
 .tplbtn.on{border-color:#1a2a6c;background:#f3f6ff;font-weight:700}
 button.warn{background:#b8741a}
@@ -615,7 +616,7 @@ function normDesign(d) {
 }
 function validPhoneRegex(re) {
   if (typeof re !== 'string' || !re || re.length > 120) return false;
-  if (/\(\?[=!<]/.test(re) || /\\[1-9]/.test(re)) return false;
+  if (/\(\?[=!<>]/.test(re) || /\\[1-9]/.test(re) || /\\k</.test(re) || /[*+?}]\+/.test(re)) return false; // صيغ لا يدعمها RE2 في Firestore
   try { new RegExp('^(?:' + re + ')$'); return true; } catch (_) { return false; }
 }
 function phoneRe() { try { return new RegExp('^(?:' + (validPhoneRegex(settings.phoneRegex) ? settings.phoneRegex : DEFAULT_PHONE_RE) + ')$'); } catch (_) { return new RegExp('^(?:' + DEFAULT_PHONE_RE + ')$'); } }
@@ -1143,16 +1144,14 @@ async function saveManual() {
     if (!bookingsLoaded) await loadBookings();
     const used = occupying(c.room.key, ci, co);
     if (used >= c.room.inventory) { say('manualMsg', 'لا توجد غرفة متاحة من هذا النوع في هذه التواريخ.', false); btn.disabled = false; return; }
+    const finalStatus = $('m-confirm').checked ? 'confirmed' : 'pending';
     const payload = { name, email, phone, roomType: c.room.key, guests: String(guests), checkin: ci, checkout: co, nights: c.nights, pricePerNight: c.price,
-      total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, extrasNights: c.nightIds, createdAt: new Date().toISOString(), status: 'pending' };
+      total: c.total, extras: c.ids, extrasText: c.text, extrasTotal: c.extrasTotal, extrasNights: c.nightIds, createdAt: new Date().toISOString(), status: finalStatus };
     const ref = await withTimeout(addDoc(collection(db, 'bookings'), payload));
-    await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: 'pending', createdAt: payload.createdAt }));
+    await withTimeout(setDoc(doc(db, 'availability', ref.id), { roomType: payload.roomType, checkin: ci, checkout: co, status: finalStatus, createdAt: payload.createdAt }));
     const b = { id: ref.id, ...payload };
-    if ($('m-confirm').checked) {
-      await withTimeout(updateDoc(doc(db, 'bookings', ref.id), { status: 'confirmed' }));
-      try { await updateDoc(doc(db, 'availability', ref.id), { status: 'confirmed' }); } catch (_) {}
-      b.status = 'confirmed';
-    }
+    // الحالة النهائية سُجّلت في خطوة الإنشاء نفسها، فلا يبقى الحجز معلّقاً لو انقطع الاتصال
+
     bookings.unshift(b); renderBookings(); logAction('حجز يدوي', b, b.roomType + ' ' + b.checkin);
     if (payAmt > 0) { try { await recordPayment(b, payAmt, 'payment', 'cash', 'عند الحجز اليدوي'); renderBookings(); renderRevenue(); } catch (_) { say('manualMsg', 'حُفظ الحجز لكن تعذر تسجيل الدفعة.', false); } }
     say('manualMsg', 'تم حفظ الحجز' + (b.status === 'confirmed' ? ' وتأكيده' : '') + '. تقدر تطبع الإيصال أو ترسل واتساب من الجدول.', true);
@@ -1603,7 +1602,7 @@ async function renderRevenue() {
     revList = await fetchPayments([where('day', '==', day)]); revList.sort((x, y) => String(fmtAt(x.at)).localeCompare(String(fmtAt(y.at))));
     const s = sumPayments(revList); box.textContent = '';
     const t = document.createElement('div'); t.className = 'sumgrid'; const d = document.createElement('div'); d.className = 'sumbox'; const b = document.createElement('b'); b.textContent = s.net + ' د.ل'; d.appendChild(b); d.appendChild(document.createTextNode(role === 'owner' ? 'صافي إيراد اليوم (كل الموظفين)' : 'صافي ما سجّلته اليوم')); t.appendChild(d); box.appendChild(t);
-    const w = document.createElement('div'); w.innerHTML = tableHtml(EMP_HEAD, empRows(s)) + '<h3>العمليات</h3>' + tableHtml(['الوقت', 'الموظف', 'الزبون', 'العملية', 'المبلغ', 'الطريقة'], revList.map(x => [fmtAt(x.at), x.byName || x.by, x.guest, x.kind === 'refund' ? 'استرداد' : 'دفعة', x.amount + ' د.ل', METHODS[x.method] || x.method])); box.appendChild(w);
+    const w = document.createElement('div'); w.style.overflowX = 'auto'; w.innerHTML = tableHtml(EMP_HEAD, empRows(s)) + '<h3>العمليات</h3>' + tableHtml(['الوقت', 'الموظف', 'الزبون', 'العملية', 'المبلغ', 'الطريقة'], revList.map(x => [fmtAt(x.at), x.byName || x.by, x.guest, x.kind === 'refund' ? 'استرداد' : 'دفعة', x.amount + ' د.ل', METHODS[x.method] || x.method])); box.appendChild(w);
   } catch (e) { box.textContent = 'تعذر تحميل الإيراد: ' + errText(e) + ' (تأكد من نشر القواعد الجديدة).'; }
 }
 $('revDate').value = localDate(0); $('revDate').addEventListener('change', renderRevenue);
